@@ -1,366 +1,1104 @@
 # TourWise: Tourist Attraction Recommender
 
-Personalised Top-N recommendations of tourist attractions worldwide, built on **real Foursquare check-in data** and evaluated from a popularity baseline up to a tuned hybrid recommender, with an interactive Streamlit dashboard.
+**Personalised Top-N recommendations of tourist attractions worldwide**,
+built using real Foursquare check-in data, multiple recommendation
+algorithms, and an interactive Streamlit dashboard.
 
-**Course:** DSA 4060XA Recommender Systems, individual project (Topic 22: Tourist Attraction Recommender)
-**Author:** Halima Mahdi Mohammed, USIU-Africa, Student ID 670315
+[![Live
+Demo](https://img.shields.io/badge/Live%20Demo-Open%20TourWise-0E8A78?style=for-the-badge)](https://tourwise-tourist-recommender-8t5esh8xdmjc8sx4rnw3f9.streamlit.app/)
 
----
+**Live application:**
+https://tourwise-tourist-recommender-8t5esh8xdmjc8sx4rnw3f9.streamlit.app/\
+**GitHub repository:**
+https://github.com/halima-04/TourWise-Tourist-Recommender\
+**Course:** DSA 4060XA -- Recommender Systems, Individual Project (Topic
+22: Tourist Attraction Recommender)\
+**Author:** Halima Mahdi Mohammed\
+**Institution:** USIU-Africa
+
+------------------------------------------------------------------------
 
 ## Contents
-1. [Summary of results](#1-summary-of-results)
-2. [Problem definition](#2-problem-definition)
-3. [Data](#3-data)
-4. [Pipeline](#4-pipeline)
-5. [Exploratory analysis](#5-exploratory-analysis)
-6. [Models](#6-models)
-7. [Evaluation protocol](#7-evaluation-protocol)
-8. [Results](#8-results)
-9. [Discussion](#9-discussion)
-10. [Dashboard](#10-dashboard)
-11. [How to run](#11-how-to-run)
-12. [Repository structure](#12-repository-structure)
-13. [Reproducibility and testing](#13-reproducibility-and-testing)
-14. [Troubleshooting](#14-troubleshooting)
-15. [Limitations and future work](#15-limitations-and-future-work)
-16. [References](#16-references)
 
----
+1.  [Project Overview](#1-project-overview)
+2.  [Problem Definition and
+    Objectives](#2-problem-definition-and-objectives)
+3.  [Dataset and Data Preparation](#3-dataset-and-data-preparation)
+4.  [Why Synthetic Data Was Used](#4-why-synthetic-data-was-used)
+5.  [System Pipeline](#5-system-pipeline)
+6.  [Exploratory Data Analysis](#6-exploratory-data-analysis)
+7.  [Recommendation Models](#7-recommendation-models)
+8.  [Evaluation Methodology](#8-evaluation-methodology)
+9.  [Experimental Results](#9-experimental-results)
+10. [Interpretation and Discussion](#10-interpretation-and-discussion)
+11. [Streamlit Dashboard](#11-streamlit-dashboard)
+12. [Technologies Used](#12-technologies-used)
+13. [Installation and Running
+    Locally](#13-installation-and-running-locally)
+14. [Reproducing the Experiments](#14-reproducing-the-experiments)
+15. [Repository Structure](#15-repository-structure)
+16. [Reproducibility and Testing](#16-reproducibility-and-testing)
+17. [Limitations and Future Work](#17-limitations-and-future-work)
+18. [References](#18-references)
 
-## 1. Summary of results
+------------------------------------------------------------------------
 
-| | |
-|---|---|
-| Dataset | Foursquare Global-scale Check-in Dataset (real), plus synthetic price, budget and ratings |
-| Final size | **8,631 users, 3,955 attractions, 68,244 interactions**, 41 countries, 184 cities |
-| Sparsity | 99.80% |
-| Best model | **Hybrid** (Item-kNN + content + popularity term), comparable to Item-kNN |
-| HR@10 | **0.297** (hybrid) vs 0.103 (popularity baseline), about 2.9x |
-| NDCG@10 | **0.160** (hybrid) vs 0.050 (popularity baseline), about 3.2x |
-| Catalogue coverage@10 | 64% (hybrid) vs 0.5% (popularity) |
+## 1. Project Overview
 
-All personalised models beat the popularity baseline on the real held-out check-ins. The hybrid and Item-kNN are statistically comparable (the gap is within sampling noise).
+TourWise is a personalised tourist attraction recommendation system
+designed to help travellers discover places that better match their
+interests and travel preferences.
 
-![Accuracy comparison](reports/figures/accuracy.png)
+Instead of presenting the same popular attractions to every traveller,
+TourWise analyses historical attraction visits and attraction
+characteristics to generate personalised Top-N recommendations. The
+system also supports discovery based on location, tourism interests and
+budget-related preferences.
 
----
+The project compares a popularity baseline, content-based filtering,
+item-based collaborative filtering, matrix factorisation and a tuned
+hybrid recommender. An interactive Streamlit dashboard brings together
+the data analysis, model explanations, evaluation results,
+recommendation demo, attraction explorer and trip planner.
 
-## 2. Problem definition
+### Live application
 
-| Concept | Definition in this project |
-|---|---|
-| **Users** | Anonymised Foursquare travellers |
-| **Items** | Tourist attractions (museums, landmarks, parks, beaches, temples, zoos and similar) |
-| **Interaction** | A check-in at an attraction, aggregated to one implicit-feedback pair per user and attraction |
-| **Objective** | For a given traveller, rank attractions they have not visited so that the next attraction they actually visit appears near the top of a Top-10 list |
-| **Context used** | Location (country, city, GPS), interests (theme shares from past visits), budget (entry fee), ratings |
+The deployed dashboard is publicly available:
 
----
+**[Launch the TourWise
+Dashboard](https://tourwise-tourist-recommender-8t5esh8xdmjc8sx4rnw3f9.streamlit.app/)**
 
-## 3. Data
+The application is hosted on Streamlit Community Cloud.
 
-### 3.1 Source
-**Foursquare Global-scale Check-in Dataset** (Yang, Zhang, Chen and Qu, 2015): 33,278,683 check-ins by 266,909 users at 3,680,126 venues in 415 cities across 77 countries, collected from April 2012 to September 2013.
-Download: https://sites.google.com/site/yangdingqi/home/foursquare-dataset
+### Project at a glance
 
-The three tab-separated files are expected in `data/raw/`:
+  -----------------------------------------------------------------------
+  Component                           Description
+  ----------------------------------- -----------------------------------
+  Domain                              Tourist attraction recommendation
 
-| File | Columns |
-|---|---|
-| `dataset_TIST2015_Checkins.txt` | user id, venue id, UTC time, timezone offset (minutes) |
-| `dataset_TIST2015_POIs.txt` | venue id, latitude, longitude, venue category, country code |
-| `dataset_TIST2015_Cities.txt` | city, latitude, longitude, country code, country, city type |
+  Main data source                    Foursquare Global-scale Check-in
+                                      Dataset
 
-The raw data (about 3 GB) is **not** stored in this repository.
+  Final dataset                       8,631 users, 3,955 attractions,
+                                      68,244 interactions
 
-### 3.2 Real vs synthetic fields
-The real data has no price, budget or rating, which this topic needs. Those fields were **synthesised** with seeded, documented rules (`src/touristrec/synth.py`, seed 42). Ranking evaluation uses only the **real** held-out check-ins.
+  Geographical coverage               41 countries and 184 cities
 
-| Field | Origin |
-|---|---|
-| User, venue, check-ins, timestamps, GPS, category, country | **Real** |
-| Theme (7 tourism themes), nearest major city, user home country, user theme shares | Real-derived |
-| Price level (0-3), entry fee (USD), visit hours | **Synthetic** (rules by theme and country cost level) |
-| User budget level (1-3), max entry fee | **Synthetic** (from price of visited places plus noise) |
-| Rating (1-5) | **Synthetic** (item quality + user bias + interest match + repeat visits - budget overshoot + noise) |
+  Recommendation approaches           Popularity, content-based,
+                                      Item-kNN, SVD and hybrid
 
-Every column is documented in [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md).
+  Main evaluation                     Temporal held-out ranking
+                                      evaluation
 
-### 3.3 Cleaning and filtering
-1. **Attraction filter:** keep venues whose category maps to one of 7 tourism themes (Nature & Outdoors, Religious & Spiritual, Landmarks & Views, Culture & History, Arts, Beaches & Water, Family & Fun). Food, shops, offices, transport and similar are excluded.
-2. **De-duplicate** identical check-ins and aggregate to one row per user and attraction.
-3. **k-core filter:** keep users with at least 5 attractions and attractions with at least 5 visitors, repeated until stable.
-4. **User cap:** a seeded random sample of 15,000 users, followed by the k-core filter again, keeps the project fast.
-5. **Geography:** attach the nearest listed major city (within 100 km) and country to each attraction.
+  Application                         Streamlit interactive dashboard
 
-| Stage | Count |
-|---|---|
-| All venues | 3,680,126 |
-| Attraction-type venues | 196,762 |
-| Attraction check-ins | 1,912,119 |
-| Unique user-venue pairs | 1,091,326 |
-| After k-core filter | 455,573 pairs |
-| **Final dataset** | **8,631 users, 3,955 attractions, 68,244 interactions** |
+  Reproducibility seed                42
+  -----------------------------------------------------------------------
 
-The project minimum (500 users, 500 items, 10,000 interactions) is met.
+------------------------------------------------------------------------
 
----
+## 2. Problem Definition and Objectives
 
-## 4. Pipeline
+### 2.1 Problem statement
 
+Travellers have different interests, budgets and geographical
+preferences, making it difficult to identify attractions that are
+personally relevant. Many discovery platforms rely heavily on popularity
+or generic search results. Such approaches can repeatedly promote a
+small group of well-known attractions while overlooking places that may
+be more suitable for an individual traveller.
+
+TourWise addresses this problem by applying recommender-system
+techniques to historical user--attraction interactions and attraction
+characteristics. Its goal is to rank attractions that a traveller is
+more likely to find relevant while also examining discovery, novelty,
+diversity and geographical exposure.
+
+### 2.2 Objectives
+
+The project aims to:
+
+1.  Prepare a tourism-focused dataset from real-world traveller check-in
+    records.
+2.  Explore traveller behaviour and attraction popularity patterns.
+3.  Implement a popularity-based baseline and personalised
+    recommendation models.
+4.  Develop an advanced matrix-factorisation and hybrid recommendation
+    approach.
+5.  incorporate contextual information such as location, interests and
+    budget into the application experience.
+6.  Evaluate recommendation quality using ranking and beyond-accuracy
+    metrics.
+7.  Build and deploy an interactive dashboard demonstrating the
+    recommendation system.
+
+### 2.3 Problem formulation
+
+-   **Users:** anonymised Foursquare users.
+-   **Items:** venues classified as tourist attractions.
+-   **Interactions:** observed check-ins, aggregated to user--attraction
+    pairs.
+-   **Task:** rank attractions a user has not previously visited.
+-   **Evaluation target:** whether the next held-out attraction visited
+    by a user appears near the top of the recommended list.
+
+------------------------------------------------------------------------
+
+## 3. Dataset and Data Preparation
+
+### 3.1 Data source
+
+The project uses the **Foursquare Global-scale Check-in Dataset**
+described by Yang, Zhang, Chen and Qu (2015).
+
+The original dataset contains approximately:
+
+-   33,278,683 check-ins.
+-   266,909 users.
+-   3,680,126 venues.
+-   415 cities.
+-   77 countries.
+
+The records include anonymised user identifiers, venue identifiers,
+timestamps, geographical coordinates and venue categories.
+
+**Dataset source:**\
+https://sites.google.com/site/yangdingqi/home/foursquare-dataset
+
+The raw dataset files expected by the project are:
+
+  -----------------------------------------------------------------------
+  File                                Information
+  ----------------------------------- -----------------------------------
+  `dataset_TIST2015_Checkins.txt`     User ID, venue ID, UTC timestamp
+                                      and timezone offset
+
+  `dataset_TIST2015_POIs.txt`         Venue ID, latitude, longitude,
+                                      venue category and country code
+
+  `dataset_TIST2015_Cities.txt`       City, coordinates, country and city
+                                      type
+  -----------------------------------------------------------------------
+
+The original raw data is not included in this GitHub repository because
+of its size.
+
+### 3.2 Tourism-focused filtering
+
+The original Foursquare data includes many venue types that are not
+relevant to tourist attraction recommendations, such as offices, shops,
+restaurants and transport locations.
+
+The project filters venues to retain tourism-related categories and
+groups them into seven themes:
+
+1.  Nature and Outdoors
+2.  Religious and Spiritual
+3.  Landmarks and Views
+4.  Culture and History
+5.  Arts
+6.  Beaches and Water
+7.  Family and Fun
+
+### 3.3 Cleaning and preparation
+
+The data preparation process includes:
+
+1.  Loading and inspecting the raw Foursquare files.
+2.  Filtering venues using the tourism category mapping.
+3.  Removing duplicate check-ins.
+4.  Aggregating visits into user--venue interactions.
+5.  Applying iterative k-core filtering to retain users and attractions
+    with sufficient activity.
+6.  Sampling up to 15,000 users using a fixed random seed to keep the
+    experiments computationally manageable.
+7.  Associating attractions with geographical information and nearby
+    major cities.
+8.  Generating additional contextual fields where the original dataset
+    does not provide them.
+9.  Saving the processed data for model training and dashboard use.
+
+### 3.4 Dataset filtering summary
+
+  Processing stage                             Count
+  ------------------------------------- ------------
+  Original venues                          3,680,126
+  Tourism-related venues                     196,762
+  Check-ins at tourism-related venues      1,912,119
+  Unique user--venue pairs                 1,091,326
+  Pairs after k-core filtering               455,573
+  **Final users**                          **8,631**
+  **Final attractions**                    **3,955**
+  **Final interactions**                  **68,244**
+
+The final dataset contains 41 countries and 184 cities. It meets the
+project requirement of at least 500 users, 500 items and 10,000
+interactions.
+
+The resulting user--attraction interaction matrix has approximately
+**99.80% sparsity**, meaning that most users have interacted with only a
+small fraction of the available attractions.
+
+------------------------------------------------------------------------
+
+## 4. Why Synthetic Data Was Used
+
+### 4.1 Reason for using synthetic data
+
+The original Foursquare dataset provides real check-ins, venue
+categories, timestamps and geographical information. However, it does
+not contain several contextual fields that are useful for demonstrating
+a tourist attraction recommender, particularly:
+
+-   Attraction entry fees or price levels.
+-   Traveller budget preferences.
+-   Explicit attraction ratings.
+-   Estimated visit duration.
+
+The project therefore generates selected supplementary fields using
+documented, seeded rules. This makes it possible to demonstrate
+budget-aware filtering, rating-related functionality and trip-planning
+features without incorrectly claiming that these fields were collected
+from Foursquare.
+
+**Synthetic data supplements the real dataset; it does not replace the
+real user--attraction interactions.**
+
+### 4.2 Real, derived and synthetic fields
+
+  Field                         Source / treatment
+  ----------------------------- ---------------------------------------
+  User identifiers              Real Foursquare data
+  Venue identifiers             Real Foursquare data
+  Check-in interactions         Real Foursquare data
+  Timestamps                    Real Foursquare data
+  Latitude and longitude        Real Foursquare data
+  Venue categories              Real Foursquare data
+  Country information           Real Foursquare data
+  Seven tourism themes          Derived from venue categories
+  Nearest major city            Derived from geographical information
+  User home country             Derived from visit history
+  User theme-interest shares    Derived from visit history
+  Attraction price level        Synthetic
+  Estimated entry fee in USD    Synthetic
+  Estimated visit hours         Synthetic
+  User budget level             Synthetic
+  User maximum entry fee        Synthetic
+  Attraction rating from 1--5   Synthetic
+
+The generation logic is documented in `src/touristrec/synth.py`, and the
+fields are described in `docs/DATA_DICTIONARY.md`.
+
+### 4.3 How the synthetic fields are generated
+
+The synthetic values are generated using reproducible rules and a fixed
+random seed of 42.
+
+-   Attraction price levels and estimated entry fees are generated using
+    tourism theme and country cost-level rules.
+-   User budget levels and maximum entry fees are estimated from the
+    prices of attractions in a user's visit history, with controlled
+    variation.
+-   Synthetic ratings are generated using factors such as attraction
+    quality, user bias, interest match, repeat visits, budget overshoot
+    and random noise.
+-   Estimated visit hours are generated as supplementary attraction
+    information.
+
+These values are **illustrative estimates**, not verified prices, actual
+traveller budgets or genuine visitor reviews.
+
+### 4.4 Protection of the main evaluation
+
+The distinction between real and synthetic data is important when
+interpreting the experimental results.
+
+**The main recommendation ranking evaluation uses real held-out
+Foursquare check-in interactions.** Synthetic ratings are used only in
+the supplementary rating-prediction experiment. Synthetic prices and
+budgets support contextual features in the application; they are not
+treated as verified real-world financial information.
+
+This separation allows the project to demonstrate additional features
+while keeping the main ranking evaluation grounded in observed user
+behaviour.
+
+------------------------------------------------------------------------
+
+## 5. System Pipeline
+
+The overall workflow is:
+
+``` text
+Foursquare raw data
+        |
+        v
+Data inspection and cleaning
+        |
+        v
+Tourism category filtering
+        |
+        v
+User–attraction interaction preparation
+        |
+        v
+Contextual feature generation
+        |
+        v
+Exploratory data analysis
+        |
+        v
+Train / validation / test split
+        |
+        v
+Recommendation model development
+        |
+        v
+Model tuning and evaluation
+        |
+        v
+Top-N recommendation generation
+        |
+        v
+Streamlit dashboard and deployment
 ```
-Raw data -> Cleaning -> EDA -> Interaction matrix -> Baseline -> Personalised model
-        -> Advanced model -> Evaluation -> Top-N recommendations -> Prototype
-```
 
-| Stage | Where |
-|---|---|
-| Cleaning and dataset build | `scripts/01_build_dataset.py`, `src/touristrec/prepare.py`, `synth.py` |
-| EDA | notebook section 5, dashboard "Exploratory analysis" |
-| Split and matrices | `src/touristrec/splits.py` |
-| Models | `src/touristrec/models.py` |
-| Evaluation | `scripts/02_run_experiments.py`, `src/touristrec/evaluation.py`, `pipeline.py` |
-| Confidence intervals, segments, exposure | `scripts/03_extra_analysis.py` |
-| Top-N and explanations | `src/touristrec/recommend.py` |
-| Prototype | `app/streamlit_app.py` |
+  Stage                        Main implementation
+  ---------------------------- ---------------------------------
+  Dataset construction         `scripts/01_build_dataset.py`
+  Data preparation             `src/touristrec/prepare.py`
+  Synthetic field generation   `src/touristrec/synth.py`
+  Data splitting               `src/touristrec/splits.py`
+  Recommendation models        `src/touristrec/models.py`
+  Evaluation                   `src/touristrec/evaluation.py`
+  Model experiments            `scripts/02_run_experiments.py`
+  Additional analysis          `scripts/03_extra_analysis.py`
+  Recommendation generation    `src/touristrec/recommend.py`
+  Dashboard                    `app/streamlit_app.py`
 
----
+------------------------------------------------------------------------
 
-## 5. Exploratory analysis
+## 6. Exploratory Data Analysis
 
-The data is very sparse and strongly skewed towards a few popular attractions, so a naive "most popular" recommender looks reasonable but ignores most of the catalogue.
+Exploratory data analysis was performed to understand traveller
+activity, attraction popularity, geographical coverage and tourism-theme
+distribution.
 
-| Popularity long tail | World coverage |
-|---|---|
-| ![Long tail](reports/figures/long_tail.png) | ![World map](reports/figures/world_map.png) |
+### 6.1 Attraction popularity and long-tail distribution
 
-| Attractions per theme | Top countries |
-|---|---|
-| ![Themes](reports/figures/themes.png) | ![Countries](reports/figures/countries.png) |
+The long-tail distribution illustrates how a relatively small number of
+attractions receive a large share of visits, while many attractions
+receive fewer visits. This is an important reason to evaluate catalogue
+coverage and popularity bias.
 
-| Traveller activity | Synthetic ratings |
-|---|---|
-| ![User activity](reports/figures/user_activity.png) | ![Ratings](reports/figures/rating_hist.png) |
+![Long-tail distribution of attractions](reports/figures/long_tail.png)
 
----
+### 6.2 Geographical coverage
 
-## 6. Models
+The following map shows the geographical distribution of attractions
+represented in the final dataset.
 
-| Model | Role | How it works |
-|---|---|---|
-| **Popularity** | Baseline | Ranks attractions by number of unique visitors; identical for everyone |
-| **Content-based** | Personalised | User profile is the average of the features (theme, category, city, country, price) of visited attractions; ranks by cosine similarity |
-| **Item-kNN CF** | Personalised | Neighbourhood collaborative filtering with shrunk cosine similarity on binary visits (100 neighbours) |
-| **SVD (PureSVD)** | Advanced | Latent-factor model on the binary visit matrix; number of factors tuned on validation (128 chosen); a popularity-discounted variant reduces popularity bias |
-| **Hybrid** | Advanced | Weighted blend of z-scored SVD, kNN, content and popularity scores; weights tuned on validation NDCG@10 (chosen: SVD 0, kNN 1.0, content 0.5, popularity 0.15) |
-| **Cold-start recommender** | New travellers | No history: ranks by stated interests, budget and place, using quality and popularity |
-| **Biased ALS** | Rating prediction | Matrix factorisation with user and item biases for the (synthetic) 1-5 ratings |
+![World map of attractions](reports/figures/world_map.png)
 
-Each recommendation in the demo comes with a short explanation (similar visited attractions, matched interests, home country).
+The country distribution provides another view of the geographical
+representation in the dataset.
 
----
+![Attraction distribution by country](reports/figures/countries.png)
 
-## 7. Evaluation protocol
+### 6.3 Tourism theme distribution
 
-- **Split:** temporal leave-one-out per user. The most recent new attraction is the test item, the one before is validation, everything earlier is training (train 50,982, validation 8,608, test 8,598 interactions). Attractions that never appear in training are dropped from evaluation (23 validation, 33 test).
-- **Tuning:** SVD factors and hybrid weights are chosen on validation only. Final models are refitted on train + validation and scored once on test.
-- **Test sample:** up to 5,000 randomly chosen test travellers (seeded). Differences below about 0.01 are within sampling noise.
-- **Ranking metrics** (K = 5, 10, 20): HR@K (equals Recall@K with one held-out item), NDCG@K, MRR@K.
-- **Beyond-accuracy metrics** (K = 10): catalogue coverage, novelty (mean self-information), intra-list diversity (ILD), average popularity, head share (share of recommendations from the top 20% most popular items), Gini index, and countries per list.
-- **Rating prediction:** RMSE and MAE on the synthetic ratings (supplementary).
+Attractions are grouped into seven tourism themes to support
+content-based recommendation and interest matching.
 
----
+![Distribution of tourism themes](reports/figures/themes.png)
 
-## 8. Results
+### 6.4 Traveller activity
 
-### 8.1 Ranking accuracy (test set)
+The user activity distribution shows how frequently travellers
+interacted with attractions in the prepared dataset.
 
-| Model | HR@5 | NDCG@5 | MRR@5 | HR@10 | NDCG@10 | MRR@10 | HR@20 | NDCG@20 | MRR@20 |
-|---|---|---|---|---|---|---|---|---|---|
-| Popularity (baseline) | 0.0662 | 0.0386 | 0.0296 | 0.1026 | 0.0500 | 0.0342 | 0.1378 | 0.0589 | 0.0366 |
-| Content-based | 0.0712 | 0.0436 | 0.0346 | 0.1294 | 0.0622 | 0.0421 | 0.2104 | 0.0826 | 0.0477 |
-| Item-kNN CF | 0.1948 | 0.1260 | 0.1034 | 0.2900 | 0.1566 | 0.1160 | 0.4086 | 0.1868 | 0.1243 |
-| SVD (MF) | 0.1016 | 0.0679 | 0.0568 | 0.1582 | 0.0861 | 0.0643 | 0.2338 | 0.1053 | 0.0696 |
-| SVD popularity-discounted | 0.0970 | 0.0646 | 0.0539 | 0.1514 | 0.0821 | 0.0611 | 0.2230 | 0.1001 | 0.0660 |
-| **Hybrid** | **0.1964** | **0.1274** | **0.1048** | **0.2966** | **0.1596** | **0.1180** | **0.4162** | **0.1899** | **0.1263** |
+![Traveller activity distribution](reports/figures/user_activity.png)
 
-### 8.2 Beyond accuracy (K = 10)
+### 6.5 Supplementary rating distribution
 
-| Model | Coverage | Novelty | ILD | Avg. popularity | Head share | Gini | Countries / list |
-|---|---|---|---|---|---|---|---|
-| Popularity (baseline) | 0.0051 | 4.30 | 0.634 | 524.9 | 1.000 | 0.997 | 1.96 |
-| Content-based | 0.8432 | 9.63 | 0.139 | 23.5 | 0.288 | 0.635 | 1.06 |
-| Item-kNN CF | 0.6579 | 7.18 | 0.584 | 166.7 | 0.789 | 0.834 | 1.31 |
-| SVD (MF) | 0.2733 | 7.70 | 0.636 | 49.3 | 0.923 | 0.891 | 1.55 |
-| SVD popularity-discounted | 0.3997 | 8.18 | 0.611 | 38.1 | 0.794 | 0.838 | 1.37 |
-| **Hybrid** | 0.6448 | 7.15 | 0.553 | 175.5 | 0.788 | 0.837 | 1.26 |
+The following chart shows the generated 1--5 rating values used in the
+supplementary rating-prediction experiment. These are synthetic ratings,
+not actual Foursquare reviews.
 
-![Accuracy vs novelty](reports/figures/accuracy_vs_novelty.png)
+![Synthetic rating distribution](reports/figures/rating_hist.png)
 
-### 8.3 Rating prediction (synthetic ratings, supplementary)
+------------------------------------------------------------------------
 
-| Model | RMSE | MAE |
-|---|---|---|
-| Global mean | 0.8785 | 0.7508 |
-| User + item bias baseline | 0.7210 | 0.5819 |
-| Biased MF (ALS) | 0.7213 | 0.5822 |
+## 7. Recommendation Models
 
-Because the ratings are synthetic and built mainly from item quality and user bias, matrix factorisation adds nothing beyond the bias baseline. These numbers show that the method works, not real-world rating accuracy.
+TourWise compares baseline, personalised and advanced recommendation
+approaches.
 
-### 8.4 Confidence intervals and fairness
-`scripts/03_extra_analysis.py` adds 95% bootstrap confidence intervals and paired significance tests for every model comparison (for example, whether the Hybrid really beats Item-kNN), HR@K curves for K = 1 to 50, accuracy by traveller segment (activity level, budget level, home country, main interest) and the share of Top-10 recommendations going to each country and theme. These are shown on the dashboard's **Results** and **Fairness and segments** pages and saved in `reports/` (`bootstrap_ci.csv`, `paired_differences.csv`, `hr_curve.csv`, `segment_results.csv`, `exposure_country.csv`, `exposure_theme.csv`).
+### 7.1 Popularity-based baseline
 
-### 8.5 Key findings
-- Every personalised model beats the popularity baseline; Item-kNN and the hybrid are about 3x better on HR@10 and NDCG@10.
-- The tuned hybrid gave SVD a weight of 0, so it is effectively kNN + content + a small popularity term; it is comparable to Item-kNN.
-- Popularity recommends the same few places to everyone (0.5% coverage, Gini 0.997).
-- Content-based filtering has the highest coverage and novelty but low accuracy and low diversity within each list.
-- A popularity discount on SVD trades a little accuracy for more coverage and novelty (coverage 0.27 to 0.40).
+The popularity model ranks attractions according to the number of unique
+users who visited them.
 
----
+It provides a simple benchmark and does not require an individual user
+profile.
 
-## 9. Discussion
+**Limitation:** it tends to recommend the same highly visited
+attractions to everyone and can have very low catalogue coverage.
 
-- **Sparsity and popularity bias:** only 0.2% of the traveller-attraction matrix is filled, and visits are concentrated on a small share of popular attractions (see the long-tail plot). The popularity baseline exposes only a handful of places.
-- **Accuracy vs diversity and novelty:** the most accurate models are not the most novel. Content-based lists are novel but repetitive; popularity discounting shows the trade-off clearly.
-- **Cold start:** new travellers are handled by the interests-and-budget recommender. New attractions with no visits are excluded from evaluation; content features could place them in future work.
-- **Privacy:** check-ins are location traces; even anonymised, visit patterns and home country can identify people. A real system needs consent, minimisation and possibly aggregation or noise.
-- **Fairness:** lists average only about 1.3 countries and favour well-covered cities, so lesser-known destinations are under-exposed. Coverage and countries-per-list reveal this.
-- **Explainability:** every demo recommendation includes a reason (similar visited place, matched interest, home country).
+### 7.2 Content-based filtering
 
----
+Content-based filtering recommends attractions based on similarity
+between attraction features and a traveller's inferred interests.
 
-## 10. Dashboard
+The system builds user profiles from previously visited attractions and
+uses features such as tourism theme, category, location and
+price-related attributes. Cosine similarity is used to compare user
+profiles with candidate attractions.
 
-An interactive Streamlit dashboard explains the whole project and runs the recommender live:
+**Strength:** it can recommend attractions based on their
+characteristics, including attractions with fewer historical
+interactions.
 
-| Page | Content |
-|---|---|
-| Overview | Problem, pipeline, dataset metrics, headline result |
-| Data and cleaning | Source, real vs synthetic fields, cleaning funnel charts, data samples |
-| Exploratory analysis | Long tail, traveller activity, themes, countries, cities, world map, synthetic fields |
-| Models and method | Split, model descriptions, metrics, SVD and hybrid tuning |
-| Results | Accuracy table and charts, **95% bootstrap confidence intervals and paired significance tests**, HR@K curves, beyond-accuracy comparison, trade-off plot, rating prediction |
-| Fairness and segments | Accuracy by traveller group (activity, budget, home country, main interest) and **exposure of countries and themes** in the recommendations |
-| Discussion | Sparsity, cold start, privacy, fairness, explainability, limitations |
-| Recommendation demo | Top-10 for an existing traveller (any model, filters, map, explanations), **variety and hidden-gems re-ranking**, **score breakdown per recommendation**, comparison with popularity, CSV download; or a new traveller from interests |
-| Trip planner | Choose a country or city, days, interests and budget; get a day-by-day plan with estimated cost and a map |
-| Attraction explorer | Pick an attraction and see which places the same travellers visit and which are similar in content |
-| About and reproduce | Run steps, data citation, real vs synthetic summary |
+### 7.3 Item-based collaborative filtering (Item-kNN)
 
-```bash
-python -m streamlit run app/streamlit_app.py
-```
+Item-kNN collaborative filtering identifies attractions that tend to be
+visited by similar groups of users.
 
-<!-- After adding screenshots to docs/screenshots/, uncomment:
-![Overview](docs/screenshots/overview.png)
-![Results](docs/screenshots/results.png)
-![Demo](docs/screenshots/demo.png)
--->
+The model uses binary user--attraction interactions and shrunk cosine
+similarity to identify neighbouring attractions. Recommendations are
+generated using patterns in the traveller's previous visits.
 
----
+**Strength:** it learns from collective traveller behaviour rather than
+relying only on attraction metadata.
 
-## 11. How to run
+### 7.4 Matrix factorisation (SVD / PureSVD)
 
-### 11.1 Requirements
-Python 3.10 or newer. Dependencies are listed in `requirements.txt` (numpy, pandas, scipy, scikit-learn, matplotlib, pyarrow, streamlit, pytest, jupyter).
+The SVD model represents users and attractions in a lower-dimensional
+latent-factor space. It learns hidden relationships from the
+user--attraction interaction matrix.
 
-### 11.2 Quick start: dashboard only
-Needs `data/processed/` and `reports/` (included or generated, see 11.3).
-```bash
+The number of latent factors is tuned using validation data. The
+selected configuration uses 128 factors.
+
+A popularity-discounted SVD variant is also evaluated to investigate
+whether reducing the influence of highly popular attractions improves
+discovery.
+
+### 7.5 Hybrid recommendation
+
+The hybrid model combines recommendation scores from:
+
+-   SVD.
+-   Item-kNN collaborative filtering.
+-   Content-based similarity.
+-   Popularity.
+
+The component scores are standardised and combined using weights
+selected through validation.
+
+The selected weights were:
+
+  Component         Tuned weight
+  --------------- --------------
+  SVD                       0.00
+  Item-kNN                  1.00
+  Content-based             0.50
+  Popularity                0.15
+
+The zero SVD weight means that SVD did not improve the selected
+validation objective as part of this blend. Therefore, the tuned hybrid
+is driven primarily by Item-kNN, with content-based and popularity
+signals contributing additional information.
+
+### 7.6 Cold-start recommendation
+
+New travellers may not have historical check-in records. TourWise
+therefore includes a cold-start recommendation approach that can use
+stated interests, destination and budget-related preferences rather than
+relying on a historical user profile.
+
+### 7.7 Supplementary rating prediction
+
+A separate rating-prediction experiment compares a global-mean baseline,
+a user-and-item-bias baseline and biased matrix factorisation (ALS).
+This experiment uses synthetic ratings and is interpreted separately
+from the real-check-in ranking evaluation.
+
+------------------------------------------------------------------------
+
+## 8. Evaluation Methodology
+
+### 8.1 Evaluation protocol
+
+The main ranking experiment uses a temporal leave-one-out strategy.
+
+For each eligible user:
+
+-   Earlier interactions are used for training.
+-   The interaction immediately before the most recent eligible
+    interaction is used for validation.
+-   The most recent eligible interaction is held out for testing.
+
+The split contains:
+
+  Dataset partition     Interactions
+  ------------------- --------------
+  Training                    50,982
+  Validation                   8,608
+  Test                         8,598
+
+Up to 5,000 test travellers were sampled for the final evaluation using
+a fixed random seed.
+
+SVD factor selection and hybrid weight tuning use validation data. Final
+model performance is measured on the held-out test set.
+
+### 8.2 Ranking metrics
+
+The ranking models are evaluated at K = 5, 10 and 20.
+
+-   **Hit Rate (HR@K):** proportion of evaluated users for whom the
+    held-out attraction appears in the Top-K list.
+-   **Recall@K:** proportion of relevant held-out items retrieved. With
+    one held-out item per user, it is equivalent to Hit Rate in this
+    experiment.
+-   **NDCG@K:** rewards relevant recommendations appearing higher in the
+    ranked list.
+-   **MRR@K:** measures the reciprocal rank of the first relevant
+    recommendation.
+
+### 8.3 Beyond-accuracy metrics
+
+The project also evaluates:
+
+-   **Catalogue coverage:** proportion of the attraction catalogue
+    recommended across users.
+-   **Novelty:** how uncommon the recommended attractions are based on
+    their popularity.
+-   **Intra-list diversity (ILD):** how different the attractions within
+    a recommendation list are.
+-   **Average popularity:** average historical popularity of recommended
+    attractions.
+-   **Head share:** share of recommendations belonging to the most
+    popular 20% of attractions.
+-   **Gini index:** concentration of recommendations across the
+    catalogue.
+-   **Countries per list:** geographical spread of the Top-10
+    recommendations.
+
+### 8.4 Rating prediction metrics
+
+The supplementary rating-prediction experiment uses:
+
+-   **RMSE:** Root Mean Squared Error.
+-   **MAE:** Mean Absolute Error.
+
+These results are based on synthetic ratings and must not be interpreted
+as real-world rating accuracy.
+
+------------------------------------------------------------------------
+
+## 9. Experimental Results
+
+### 9.1 Ranking accuracy on the held-out test set
+
+The table below reports the actual results saved in
+`reports/results_ranking.csv`.
+
+  --------------------------------------------------------------------------------------------------------------------------------------------
+  Model                           HR@5       NDCG@5        MRR@5        HR@10      NDCG@10       MRR@10        HR@20      NDCG@20       MRR@20
+  ----------------------- ------------ ------------ ------------ ------------ ------------ ------------ ------------ ------------ ------------
+  Popularity baseline           0.0662       0.0386       0.0296       0.1026       0.0500       0.0342       0.1378       0.0589       0.0366
+
+  Content-based                 0.0712       0.0436       0.0346       0.1294       0.0622       0.0421       0.2104       0.0826       0.0477
+
+  Item-kNN CF                   0.1948       0.1260       0.1034       0.2900       0.1566       0.1160       0.4086       0.1868       0.1243
+
+  SVD (MF)                      0.1016       0.0679       0.0568       0.1582       0.0861       0.0643       0.2338       0.1053       0.0696
+
+  SVD                           0.0970       0.0646       0.0539       0.1514       0.0821       0.0611       0.2230       0.1001       0.0660
+  popularity-discounted                                                                                                           
+
+  **Hybrid**                **0.1964**   **0.1274**   **0.1048**   **0.2966**   **0.1596**   **0.1180**   **0.4162**   **0.1899**   **0.1263**
+  --------------------------------------------------------------------------------------------------------------------------------------------
+
+The hybrid model achieved the highest ranking scores in this experiment.
+At K = 10, its HR@10 was 0.2966 and its NDCG@10 was 0.1596, compared
+with 0.1026 and 0.0500 respectively for the popularity baseline.
+
+![Ranking accuracy comparison](reports/figures/accuracy.png)
+
+### 9.2 Beyond-accuracy results at K = 10
+
+  ----------------------------------------------------------------------------------------------------------------
+  Model                     Coverage@10   Novelty@10      ILD@10         Avg.      Head      Gini   Countries/list
+                                                                   popularity     share           
+  ----------------------- ------------- ------------ ----------- ------------ --------- --------- ----------------
+  Popularity baseline            0.0051         4.30       0.634        524.9     1.000     0.997             1.96
+
+  Content-based              **0.8432**     **9.63**       0.139         23.5     0.288     0.635             1.06
+
+  Item-kNN CF                    0.6579         7.18       0.584        166.7     0.789     0.834             1.31
+
+  SVD (MF)                       0.2733         7.70   **0.636**         49.3     0.923     0.891             1.55
+
+  SVD                            0.3997         8.18       0.611         38.1     0.794     0.838             1.37
+  popularity-discounted                                                                           
+
+  Hybrid                         0.6448         7.15       0.553        175.5     0.788     0.837             1.26
+  ----------------------------------------------------------------------------------------------------------------
+
+![Accuracy versus novelty](reports/figures/accuracy_vs_novelty.png)
+
+### 9.3 Supplementary rating prediction results
+
+The following experiment uses synthetic 1--5 ratings.
+
+  Model                               RMSE          MAE
+  --------------------------- ------------ ------------
+  Global mean                       0.8785       0.7508
+  User + item bias baseline     **0.7210**   **0.5819**
+  Biased MF (ALS)                   0.7213       0.5822
+
+The user-and-item-bias baseline performs marginally better than biased
+matrix factorisation on these generated ratings. Since the ratings are
+synthetic and generated using structured item and user effects, this
+experiment is supplementary and does not establish real-world rating
+prediction performance.
+
+### 9.4 Additional statistical and segment analysis
+
+The project also generates additional evaluation outputs:
+
+  -----------------------------------------------------------------------
+  File                                Purpose
+  ----------------------------------- -----------------------------------
+  `bootstrap_ci.csv`                  95% bootstrap confidence intervals
+
+  `paired_differences.csv`            Paired comparisons between
+                                      recommendation models
+
+  `hr_curve.csv`                      Hit Rate across different
+                                      recommendation list sizes
+
+  `segment_results.csv`               Performance across traveller
+                                      segments
+
+  `exposure_country.csv`              Recommendation exposure by country
+
+  `exposure_theme.csv`                Recommendation exposure by tourism
+                                      theme
+
+  `hybrid_tuning.csv`                 Validation results for hybrid
+                                      weight combinations
+
+  `svd_factor_tuning.csv`             SVD latent-factor tuning results
+  -----------------------------------------------------------------------
+
+These analyses help assess the stability of the results, differences
+between traveller groups and the distribution of recommendations across
+countries and tourism themes.
+
+------------------------------------------------------------------------
+
+## 10. Interpretation and Discussion
+
+The experimental results reveal several important findings.
+
+### 10.1 Personalisation improves ranking performance
+
+All personalised approaches outperform the popularity baseline on the
+held-out check-in ranking task. The hybrid model achieves the strongest
+overall ranking performance, followed closely by Item-kNN collaborative
+filtering.
+
+### 10.2 Popularity bias limits discovery
+
+The popularity baseline has a catalogue coverage of approximately
+0.0051, or 0.51%. This means it repeatedly recommends a very small
+portion of the available attraction catalogue.
+
+Its head share is 1.0, showing that all its Top-10 recommendations fall
+within the most popular 20% of attractions.
+
+### 10.3 Content-based filtering supports discovery
+
+Content-based filtering achieves the highest catalogue coverage (0.8432)
+and novelty (9.63). However, it has lower ranking accuracy and lower
+intra-list diversity than some alternatives. This demonstrates that
+discovering less popular attractions does not automatically guarantee
+the most relevant or varied individual lists.
+
+### 10.4 Accuracy and diversity involve trade-offs
+
+SVD achieves the highest intra-list diversity in this experiment, while
+the hybrid achieves the strongest ranking accuracy. The results show why
+recommendation quality should be evaluated using several complementary
+metrics rather than accuracy alone.
+
+### 10.5 Hybrid tuning selected a kNN-led combination
+
+The tuned hybrid assigned SVD a weight of zero, while Item-kNN received
+the largest weight. This indicates that SVD did not add useful
+validation ranking performance to the selected blend. The final hybrid
+is therefore best understood as a kNN-led combination supported by
+content and popularity signals.
+
+### 10.6 Statistical caution
+
+The hybrid's advantage over Item-kNN is small. The bootstrap confidence
+intervals and paired comparisons should be consulted before claiming
+that the hybrid is statistically superior. The observed results
+establish the best point estimates in this experiment, not necessarily a
+conclusive difference between those two models.
+
+------------------------------------------------------------------------
+
+## 11. Streamlit Dashboard
+
+TourWise includes an interactive Streamlit application that demonstrates
+the project and allows users to explore its results.
+
+**[Open the live TourWise
+application](https://tourwise-tourist-recommender-8t5esh8xdmjc8sx4rnw3f9.streamlit.app/)**
+
+The dashboard includes the following sections:
+
+  -----------------------------------------------------------------------
+  Dashboard section                   Functionality
+  ----------------------------------- -----------------------------------
+  Overview                            Introduces the project, problem,
+                                      dataset and headline results
+
+  Data and cleaning                   Explains the source data, cleaning
+                                      process and real-versus-synthetic
+                                      fields
+
+  Exploratory analysis                Displays user activity, popularity,
+                                      tourism themes, country
+                                      distribution and geographical maps
+
+  Models and method                   Explains the recommendation models,
+                                      evaluation split and tuning
+
+  Results                             Displays ranking metrics, charts,
+                                      confidence intervals,
+                                      beyond-accuracy comparisons and
+                                      rating-prediction results
+
+  Fairness and segments               Examines model performance across
+                                      traveller segments and
+                                      recommendation exposure across
+                                      countries and themes
+
+  Discussion                          Explores sparsity, cold start,
+                                      popularity bias, privacy, fairness
+                                      and limitations
+
+  Recommendation demo                 Generates personalised Top-10
+                                      recommendations, with filters,
+                                      explanations, maps, score
+                                      breakdowns and CSV export
+
+  Trip planner                        Creates a suggested day-by-day plan
+                                      using destination, duration,
+                                      interests and budget preferences
+
+  Attraction explorer                 Shows attractions visited by
+                                      similar travellers and attractions
+                                      with similar content
+
+  About and reproduce                 Provides reproduction instructions,
+                                      project information and dataset
+                                      citations
+  -----------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+## 12. Technologies Used
+
+  -----------------------------------------------------------------------
+  Technology                          Purpose
+  ----------------------------------- -----------------------------------
+  Python                              Main programming language
+
+  Pandas                              Data manipulation and preprocessing
+
+  NumPy                               Numerical computation
+
+  SciPy                               Sparse matrices and scientific
+                                      computing
+
+  Scikit-learn                        Similarity calculations and
+                                      machine-learning utilities
+
+  Matplotlib                          Data visualisation
+
+  PyArrow                             Parquet data storage
+
+  Streamlit                           Interactive web application
+
+  Altair                              Interactive charts in the dashboard
+
+  Git and GitHub                      Version control and source-code
+                                      hosting
+
+  Google Colab                        Data processing and experimentation
+
+  VS Code                             Development environment
+
+  Streamlit Community Cloud           Public application deployment
+  -----------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+## 13. Installation and Running Locally
+
+### 13.1 Requirements
+
+-   Python 3.10 or newer.
+-   Git.
+-   Python dependencies listed in `requirements.txt`.
+
+### 13.2 Clone the repository
+
+``` bash
 git clone https://github.com/halima-04/TourWise-Tourist-Recommender.git
 cd TourWise-Tourist-Recommender
+```
+
+### 13.3 Create and activate a virtual environment
+
+On Windows:
+
+``` bash
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+### 13.4 Install dependencies
+
+``` bash
 python -m pip install -r requirements.txt
+```
+
+### 13.5 Run the dashboard
+
+``` bash
 python -m streamlit run app/streamlit_app.py
 ```
 
-### 11.3 Full reproduction from the raw data
-1. Download the Foursquare dataset (section 3.1) and place the three `.txt` files in `data/raw/`.
-2. Build the dataset (cleaning plus synthetic fields; takes several minutes):
-   ```bash
-   python scripts/01_build_dataset.py
-   ```
-3. Train, tune and evaluate every model (writes tables and figures to `reports/`):
-   ```bash
-   python scripts/02_run_experiments.py
-   ```
-4. Confidence intervals, segment results and exposure tables (fast; reuses the tuned settings from step 3):
-   ```bash
-   python scripts/03_extra_analysis.py
-   ```
-5. Launch the dashboard:
-   ```bash
-   python -m streamlit run app/streamlit_app.py
-   ```
+The dashboard will open in the browser.
 
-Useful options: `--max-users 0` (no user cap, more countries, slower), `--min-user` and `--min-item` (k-core thresholds).
+------------------------------------------------------------------------
 
-### 11.4 Google Colab
-1. Put the project folder in Google Drive at `MyDrive/tourist-recsys` and the three raw files in `data/raw/`.
-2. Open `notebooks/tourist_recommender.ipynb` in Colab and choose **Runtime > Run all**. The first cell mounts Drive and sets the paths. The notebook covers every pipeline step with plots, results, example Top-10 lists, a budget-filtered list and a cold-start demo.
+## 14. Reproducing the Experiments
 
-### 11.5 VS Code
-Open the project folder, select a Python interpreter that has the requirements, and run the commands above in the integrated terminal. The notebook also runs in VS Code with the Jupyter extension.
+To reproduce the full data preparation and experimental workflow:
 
----
+1.  Download the original Foursquare dataset from the source linked in
+    Section 3.
+2.  Place the three required raw text files in `data/raw/`.
+3.  Build the cleaned dataset and generate the supplementary synthetic
+    fields:
 
-## 12. Repository structure
-
-```
-app/                 streamlit_app.py            dashboard and live demo
-src/touristrec/      config, data_loading, prepare, synth, splits, models,
-                     evaluation, recommend, pipeline, viz
-scripts/             01_build_dataset.py, 02_run_experiments.py, 03_extra_analysis.py
-notebooks/           tourist_recommender.ipynb   end-to-end notebook (Colab and VS Code)
-tests/               test_pipeline.py, make_sample_raw.py
-docs/                DATA_DICTIONARY.md, REPORT_OUTLINE.md
-reports/             results tables (CSV/JSON) and figures/
-data/raw/            raw Foursquare files (not committed)
-data/processed/      cleaned, enriched dataset (parquet and csv.gz)
+``` bash
+python scripts/01_build_dataset.py
 ```
 
----
+4.  Train, tune and evaluate the recommendation models:
 
-## 13. Reproducibility and testing
+``` bash
+python scripts/02_run_experiments.py
+```
 
-- All randomness (user cap, synthetic fields, evaluation sample, SVD) uses seed 42 (`src/touristrec/config.py`), so reruns give the same data and results.
-- Tuning uses the validation split only; the test split is scored once.
-- Tests (`python -m pytest -q tests`) check dataset size requirements, synthetic field ranges, absence of leakage between train and test, that recommendations exclude seen items, the metric formulas, and the re-ranking and trip-planner logic. They run on a small **fake** dataset in the raw Foursquare format (`tests/make_sample_raw.py`); it is for smoke testing only and never used for reported results.
+5.  Generate confidence intervals, segment analysis and recommendation
+    exposure outputs:
 
----
+``` bash
+python scripts/03_extra_analysis.py
+```
 
-## 14. Troubleshooting
+6.  Launch the application:
 
-| Problem | Fix |
-|---|---|
-| `pip` or `streamlit` executables blocked on a managed laptop | Use `python -m pip ...` and `python -m streamlit ...` |
-| Packages in a new virtual environment blocked by an Application Control policy | Use the system Python that already has the packages |
-| Parquet cannot be read (pyarrow blocked) | The loader falls back to `data/processed/*.csv.gz`. Create them with: `import pandas as pd; [pd.read_parquet(f"data/processed/{n}.parquet").to_csv(f"data/processed/{n}.csv.gz", index=False) for n in ("interactions","items","users")]` |
-| Build runs out of memory (Colab) | Lower `MAX_USERS` in `src/touristrec/config.py`, or use a High-RAM runtime |
-| Dashboard says "No processed data" | Run `scripts/01_build_dataset.py`, or copy `data/processed/` |
-| Dashboard pages show missing results | Run `scripts/02_run_experiments.py`, or copy `reports/` |
+``` bash
+python -m streamlit run app/streamlit_app.py
+```
 
----
+The scripts save processed datasets under `data/processed/` and
+experiment results and figures under `reports/`.
 
-## 15. Limitations and future work
+### Google Colab
 
-**Limitations**
-- Foursquare data is from 2012 to 2013, and the public file has no venue names, so attractions are labelled by category, city and country (an optional `data/processed/item_names.csv` with `venue_id,name` adds names).
-- Price, budget and ratings are synthetic, so rating-prediction results are illustrative only.
-- Evaluation uses one held-out visit per user; users are not guaranteed to be tourists.
-- The 15,000-user cap limits country coverage (41 of 77 countries remain after filtering).
+The project notebook is available at
+`notebooks/tourist_recommender.ipynb`. It can be opened in Google Colab
+after placing the project and raw dataset files in the expected Google
+Drive locations.
 
-**Future work**
-- Venue names and text descriptions for richer content-based features.
-- Real ratings or reviews instead of synthetic ones.
-- Time, season and trip context; group travel.
-- Diversity-aware re-ranking and fairness constraints across countries.
-- Online evaluation with real users.
+### VS Code
 
----
+Open the repository folder in VS Code, select the Python interpreter
+containing the project dependencies, and run the commands above in the
+integrated terminal.
 
-## 16. References
+------------------------------------------------------------------------
 
-- Yang, D., Zhang, D., Chen, L., Qu, B. (2015). *NationTelescope: Monitoring and visualizing large-scale collective behavior in LBSNs.* Journal of Network and Computer Applications, 55, 170-180.
-- Yang, D., Zhang, D., Qu, B. (2016). *Participatory cultural mapping based on collective behavior data in location-based social networks.* ACM Transactions on Intelligent Systems and Technology.
-- Dataset page: https://sites.google.com/site/yangdingqi/home/foursquare-dataset
+## 15. Repository Structure
+
+``` text
+TourWise-Tourist-Recommender/
+│
+├── app/
+│   └── streamlit_app.py
+│
+├── data/
+│   ├── raw/                    # Original raw data (not committed)
+│   └── processed/              # Processed data used by the dashboard
+│       ├── cleaning_report.json
+│       ├── interactions.parquet
+│       ├── items.parquet
+│       └── users.parquet
+│
+├── docs/
+│   ├── DATA_DICTIONARY.md
+│   └── REPORT_OUTLINE.md
+│
+├── notebooks/
+│   └── tourist_recommender.ipynb
+│
+├── reports/
+│   ├── figures/
+│   │   ├── accuracy.png
+│   │   ├── accuracy_vs_novelty.png
+│   │   ├── countries.png
+│   │   ├── long_tail.png
+│   │   ├── rating_hist.png
+│   │   ├── themes.png
+│   │   ├── user_activity.png
+│   │   └── world_map.png
+│   ├── results_ranking.csv
+│   ├── results_rating.csv
+│   ├── bootstrap_ci.csv
+│   ├── paired_differences.csv
+│   ├── hr_curve.csv
+│   ├── segment_results.csv
+│   ├── exposure_country.csv
+│   ├── exposure_theme.csv
+│   ├── hybrid_tuning.csv
+│   └── svd_factor_tuning.csv
+│
+├── scripts/
+│   ├── 01_build_dataset.py
+│   ├── 02_run_experiments.py
+│   └── 03_extra_analysis.py
+│
+├── src/
+│   └── touristrec/
+│       ├── config.py
+│       ├── data_loading.py
+│       ├── prepare.py
+│       ├── synth.py
+│       ├── splits.py
+│       ├── models.py
+│       ├── evaluation.py
+│       ├── recommend.py
+│       ├── pipeline.py
+│       └── viz.py
+│
+├── tests/
+│   ├── test_pipeline.py
+│   └── make_sample_raw.py
+│
+├── .gitignore
+├── requirements.txt
+└── README.md
+```
+
+The original raw Foursquare data is excluded from GitHub because of its
+size. The processed data and report assets needed by the deployed
+dashboard are included.
+
+------------------------------------------------------------------------
+
+## 16. Reproducibility and Testing
+
+Reproducibility is supported through the following practices:
+
+-   A fixed random seed of 42 is used for the relevant sampling,
+    synthetic data generation and experimental procedures.
+-   Model tuning uses validation data rather than the final test set.
+-   Final ranking results are calculated on held-out interactions.
+-   The experiment scripts save result tables and figures so that the
+    dashboard can display the outputs without rerunning model training.
+
+The project includes automated tests. Run them using:
+
+``` bash
+python -m pytest -q tests
+```
+
+The tests use a small generated sample dataset for pipeline checks. This
+sample data is used for software testing only and is not used to produce
+the reported experimental results.
+
+------------------------------------------------------------------------
+
+## 17. Limitations and Future Work
+
+### 17.1 Limitations
+
+1.  **Historical data:** The Foursquare check-ins were collected between
+    April 2012 and September 2013. They may not fully represent current
+    travel behaviour.
+2.  **Venue names:** The public dataset does not provide complete venue
+    names, so some attractions are identified using category and
+    geographical information.
+3.  **Synthetic contextual fields:** Entry fees, budget preferences,
+    visit hours and ratings are illustrative generated values, not
+    verified real-world information.
+4.  **User behaviour:** Not every Foursquare user is necessarily a
+    tourist; some check-ins may represent ordinary local activity.
+5.  **Geographical coverage:** The final filtered dataset represents 41
+    countries from the original dataset's 77 countries.
+6.  **Data sparsity:** The interaction matrix is approximately 99.80%
+    sparse, which limits the amount of observed behaviour available for
+    each user and attraction.
+7.  **Offline evaluation:** The project evaluates historical held-out
+    interactions and does not measure live user satisfaction or
+    long-term engagement.
+
+### 17.2 Future improvements
+
+Potential improvements include:
+
+-   Integrating verified attraction names and descriptions.
+-   Replacing synthetic entry fees with reliable, current
+    attraction-price sources.
+-   Using real traveller ratings and reviews.
+-   Incorporating more recent tourism datasets.
+-   Adding seasonality and trip-context information.
+-   Improving diversity-aware re-ranking and geographical fairness.
+-   Supporting group travel recommendations.
+-   Conducting user studies and online evaluation.
+
+------------------------------------------------------------------------
+
+## 18. References
+
+Yang, D., Zhang, D., Chen, L., & Qu, B. (2015). *NationTelescope:
+Monitoring and visualizing large-scale collective behavior in LBSNs.*
+Journal of Network and Computer Applications, 55, 170--180.
+
+Yang, D., Zhang, D., & Qu, B. (2016). *Participatory cultural mapping
+based on collective behavior data in location-based social networks.*
+ACM Transactions on Intelligent Systems and Technology.
+
+**Dataset:** Foursquare Global-scale Check-in Dataset.\
+https://sites.google.com/site/yangdingqi/home/foursquare-dataset
+
+**Live application:**\
+https://tourwise-tourist-recommender-8t5esh8xdmjc8sx4rnw3f9.streamlit.app/
+
+**Source code:**\
+https://github.com/halima-04/TourWise-Tourist-Recommender
