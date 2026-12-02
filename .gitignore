@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.DS_Store
+# raw data is ~2 GB: never commit it
+data/raw/
+data/sample_raw/
+data/sample_processed/
+data/processed/
