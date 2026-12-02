@@ -4,8 +4,15 @@ __pycache__/
 .ipynb_checkpoints/
 .pytest_cache/
 .DS_Store
-# raw data is ~2 GB: never commit it
+
+# Raw data: never commit
 data/raw/
 data/sample_raw/
 data/sample_processed/
-data/processed/
+
+# Ignore processed files except those required by the dashboard
+data/processed/*
+!data/processed/cleaning_report.json
+!data/processed/interactions.parquet
+!data/processed/items.parquet
+!data/processed/users.parquet

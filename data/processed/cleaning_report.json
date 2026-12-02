@@ -1,0 +1,39 @@
+{
+  "raw_venues": 3680126,
+  "attraction_venues": 196762,
+  "themes": {
+    "Nature & Outdoors": 57569,
+    "Religious & Spiritual": 50252,
+    "Landmarks & Views": 30779,
+    "Culture & History": 19508,
+    "Arts": 15032,
+    "Beaches & Water": 14121,
+    "Family & Fun": 9501
+  },
+  "attraction_checkins": 1912119,
+  "checkins_after_dedupe": 1911475,
+  "unique_pairs_before_core": 1091326,
+  "pairs_after_core": 455573,
+  "user_cap_applied": 15000,
+  "n_users": 8631,
+  "n_items": 3955,
+  "n_interactions": 68244,
+  "sparsity": 0.9980007971149186,
+  "n_countries": 41,
+  "n_cities": 184,
+  "synthetic_fields": {
+    "items": [
+      "price_level",
+      "entry_fee_usd",
+      "visit_hours",
+      "avg_rating"
+    ],
+    "users": [
+      "budget_level",
+      "max_entry_fee_usd"
+    ],
+    "interactions": [
+      "rating"
+    ]
+  }
+}
