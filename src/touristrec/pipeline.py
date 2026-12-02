@@ -15,6 +15,10 @@ from .prepare import load_processed
 from .splits import temporal_leave_one_out, to_matrix
 
 
+PRETTY = {"pop": "Popularity (baseline)", "content": "Content-based", "knn": "Item-kNN CF", "svd": "SVD (MF)",
+          "svd_debiased": "SVD pop-discounted", "hybrid": "Hybrid (SVD+kNN+content)"}
+
+
 def fit_models(R, items, n_factors: int = 64):
     """Fit all component models on matrix R. Returns an ordered dict (without the hybrid)."""
     models = {
@@ -74,8 +78,7 @@ def run_experiment(processed_dir=config.PROCESSED_DIR, reports_dir=config.REPORT
     # --- final: refit on train+val, evaluate on test
     models = fit_models(R_trval, items, n_factors)
     models["hybrid"] = make_hybrid(models, R_trval, weights)
-    pretty = {"pop": "Popularity (baseline)", "content": "Content-based", "knn": "Item-kNN CF", "svd": "SVD (MF)",
-              "svd_debiased": "SVD pop-discounted", "hybrid": "Hybrid (SVD+kNN+content)"}
+    pretty = PRETTY
 
     rng = np.random.default_rng(seed)
     t_users, t_items = test["user_idx"].to_numpy(), test["item_idx"].to_numpy()
@@ -109,3 +112,19 @@ def run_experiment(processed_dir=config.PROCESSED_DIR, reports_dir=config.REPORT
     return {"results": results, "rating_results": rating_results, "weights": weights, "tune_table": tune_table,
             "models": models, "R_trval": R_trval, "split_info": info,
             "splits": (train, val, test), "items": items, "users": users, "inter": inter}
+
+
+def rebuild_final(processed_dir=config.PROCESSED_DIR, reports_dir=config.REPORTS_DIR):
+    """Refit the final models (train + validation) using the tuned settings saved by run_experiment
+    (reports/svd_factors.json and hybrid_weights.json), without repeating the tuning."""
+    reports_dir = Path(reports_dir)
+    inter, items, users = load_processed(processed_dir)
+    n_users, n_items = len(users), len(items)
+    train, val, test, info = temporal_leave_one_out(inter)
+    R_trval = to_matrix(pd.concat([train, val]), n_users, n_items)
+    sf, hw = reports_dir / "svd_factors.json", reports_dir / "hybrid_weights.json"
+    n_factors = json.loads(sf.read_text())["n_factors"] if sf.exists() else 32
+    weights = json.loads(hw.read_text()) if hw.exists() else {"svd": 1.0, "knn": 0.5, "content": 0.25, "pop": 0.0}
+    models = fit_models(R_trval, items, n_factors)
+    models["hybrid"] = make_hybrid(models, R_trval, weights)
+    return {"models": models, "R_trval": R_trval, "test": test, "items": items, "users": users, "inter": inter}

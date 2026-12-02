@@ -1,0 +1,127 @@
+segment_type,segment,n_users,model,HR@10,NDCG@10
+Activity level,Light (<= 5 visits),2499,Popularity (baseline),0.10364145658263306,0.052240009316940304
+Activity level,Light (<= 5 visits),2499,Content-based,0.15286114445778312,0.07509509411919403
+Activity level,Light (<= 5 visits),2499,Item-kNN CF,0.31052420968387356,0.17382722294322536
+Activity level,Light (<= 5 visits),2499,SVD (MF),0.16646658663465386,0.09207536341141817
+Activity level,Light (<= 5 visits),2499,SVD pop-discounted,0.15926370548219287,0.08654226964258434
+Activity level,Light (<= 5 visits),2499,Hybrid (SVD+kNN+content),0.3165266106442577,0.17761676952689484
+Activity level,Heavy (> 7 visits),1319,Popularity (baseline),0.10462471569370735,0.051428993284620264
+Activity level,Heavy (> 7 visits),1319,Content-based,0.08946171341925702,0.04031057676929355
+Activity level,Heavy (> 7 visits),1319,Item-kNN CF,0.2699014404852161,0.13723324279582977
+Activity level,Heavy (> 7 visits),1319,SVD (MF),0.13874147081122062,0.07337130593815938
+Activity level,Heavy (> 7 visits),1319,SVD pop-discounted,0.13570887035633056,0.07071512999985813
+Activity level,Heavy (> 7 visits),1319,Hybrid (SVD+kNN+content),0.27520849128127367,0.13798804414336194
+Activity level,Medium (6-7 visits),1182,Popularity (baseline),0.09813874788494077,0.04375179299555631
+Activity level,Medium (6-7 visits),1182,Content-based,0.12436548223350254,0.05925397543406205
+Activity level,Medium (6-7 visits),1182,Item-kNN CF,0.26903553299492383,0.1419923325746387
+Activity level,Medium (6-7 visits),1182,SVD (MF),0.16243654822335024,0.08770978009905457
+Activity level,Medium (6-7 visits),1182,SVD pop-discounted,0.15228426395939088,0.08539540780836473
+Activity level,Medium (6-7 visits),1182,Hybrid (SVD+kNN+content),0.27834179357022,0.1457257519144696
+Budget level,Budget level 1 (low),1637,Popularity (baseline),0.10812461820403177,0.059932746792096196
+Budget level,Budget level 1 (low),1637,Content-based,0.1356139279169212,0.06835029590755275
+Budget level,Budget level 1 (low),1637,Item-kNN CF,0.31154551007941356,0.1746691898131234
+Budget level,Budget level 1 (low),1637,SVD (MF),0.16310323762981063,0.09123249797334475
+Budget level,Budget level 1 (low),1637,SVD pop-discounted,0.15821624923640806,0.08635750985964137
+Budget level,Budget level 1 (low),1637,Hybrid (SVD+kNN+content),0.31704337202199145,0.1768497191253461
+Budget level,Budget level 2 (medium),2353,Popularity (baseline),0.10837229069273269,0.049984525955400344
+Budget level,Budget level 2 (medium),2353,Content-based,0.12792180195495112,0.05962804335033382
+Budget level,Budget level 2 (medium),2353,Item-kNN CF,0.29324266893327666,0.15752027145438513
+Budget level,Budget level 2 (medium),2353,SVD (MF),0.16404589885252868,0.08844978893639986
+Budget level,Budget level 2 (medium),2353,SVD pop-discounted,0.15384615384615385,0.08377389374314319
+Budget level,Budget level 2 (medium),2353,Hybrid (SVD+kNN+content),0.29961750956226096,0.16110487002584406
+Budget level,Budget level 3 (high),1010,Popularity (baseline),0.0801980198019802,0.03403341452918517
+Budget level,Budget level 3 (high),1010,Content-based,0.12277227722772277,0.058095316358045615
+Budget level,Budget level 3 (high),1010,Item-kNN CF,0.24752475247524752,0.12540708121761523
+Budget level,Budget level 3 (high),1010,SVD (MF),0.13663366336633664,0.07235256754944011
+Budget level,Budget level 3 (high),1010,SVD pop-discounted,0.13465346534653466,0.07127974724581129
+Budget level,Budget level 3 (high),1010,Hybrid (SVD+kNN+content),0.25643564356435644,0.12825309569970786
+Home country,Other countries,796,Popularity (baseline),0.008793969849246231,0.005543620861537918
+Home country,Other countries,796,Content-based,0.2613065326633166,0.12276694473716078
+Home country,Other countries,796,Item-kNN CF,0.32663316582914576,0.17966497018871289
+Home country,Other countries,796,SVD (MF),0.2399497487437186,0.1285033793072727
+Home country,Other countries,796,SVD pop-discounted,0.23869346733668342,0.1267372030185103
+Home country,Other countries,796,Hybrid (SVD+kNN+content),0.3442211055276382,0.1878285834876557
+Home country,United States,385,Popularity (baseline),0.0025974025974025974,0.0011186404105802416
+Home country,United States,385,Content-based,0.11688311688311688,0.05224756951217817
+Home country,United States,385,Item-kNN CF,0.23376623376623376,0.12006732576498216
+Home country,United States,385,SVD (MF),0.18441558441558442,0.09832666491369008
+Home country,United States,385,SVD pop-discounted,0.17402597402597403,0.09290143799364736
+Home country,United States,385,Hybrid (SVD+kNN+content),0.23636363636363636,0.12375301192690315
+Home country,Turkey,2174,Popularity (baseline),0.21803127874885003,0.10805911345400397
+Home country,Turkey,2174,Content-based,0.059337626494940204,0.030447326932194683
+Home country,Turkey,2174,Item-kNN CF,0.3077276908923643,0.1634271995637536
+Home country,Turkey,2174,SVD (MF),0.11223551057957681,0.06252662959435049
+Home country,Turkey,2174,SVD pop-discounted,0.10303587856485741,0.05814825215037911
+Home country,Turkey,2174,Hybrid (SVD+kNN+content),0.312327506899724,0.16425427930150696
+Home country,Thailand,242,Popularity (baseline),0.0,0.0
+Home country,Thailand,242,Content-based,0.11570247933884298,0.06377555692682822
+Home country,Thailand,242,Item-kNN CF,0.21074380165289255,0.1193115818316629
+Home country,Thailand,242,SVD (MF),0.14049586776859505,0.07836837066755191
+Home country,Thailand,242,SVD pop-discounted,0.1446280991735537,0.07287158505753602
+Home country,Thailand,242,Hybrid (SVD+kNN+content),0.2024793388429752,0.11773160059791649
+Home country,Mexico,173,Popularity (baseline),0.0,0.0
+Home country,Mexico,173,Content-based,0.18497109826589594,0.08907938810125944
+Home country,Mexico,173,Item-kNN CF,0.2774566473988439,0.1498982099385957
+Home country,Mexico,173,SVD (MF),0.20809248554913296,0.10964057159887945
+Home country,Mexico,173,SVD pop-discounted,0.18497109826589594,0.09351125393022428
+Home country,Mexico,173,Hybrid (SVD+kNN+content),0.2832369942196532,0.1562800543139876
+Home country,Chile,145,Popularity (baseline),0.0,0.0
+Home country,Chile,145,Content-based,0.15172413793103448,0.06331464208439617
+Home country,Chile,145,Item-kNN CF,0.18620689655172415,0.11876849374534074
+Home country,Chile,145,SVD (MF),0.2413793103448276,0.13185342076687767
+Home country,Chile,145,SVD pop-discounted,0.2206896551724138,0.12265627262666727
+Home country,Chile,145,Hybrid (SVD+kNN+content),0.2206896551724138,0.1250862049929519
+Home country,Brazil,126,Popularity (baseline),0.0,0.0
+Home country,Brazil,126,Content-based,0.3888888888888889,0.1799738273429376
+Home country,Brazil,126,Item-kNN CF,0.48412698412698413,0.27351056465546764
+Home country,Brazil,126,SVD (MF),0.3333333333333333,0.2041032495647871
+Home country,Brazil,126,SVD pop-discounted,0.3253968253968254,0.20042490875115426
+Home country,Brazil,126,Hybrid (SVD+kNN+content),0.47619047619047616,0.26758145167934194
+Home country,Russia,635,Popularity (baseline),0.048818897637795275,0.01627296587926509
+Home country,Russia,635,Content-based,0.15590551181102363,0.07031284246847623
+Home country,Russia,635,Item-kNN CF,0.30393700787401573,0.16914509728936236
+Home country,Russia,635,SVD (MF),0.17165354330708663,0.0928945915669104
+Home country,Russia,635,SVD pop-discounted,0.17480314960629922,0.09229882276910822
+Home country,Russia,635,Hybrid (SVD+kNN+content),0.31181102362204727,0.17492754585160283
+Home country,Japan,324,Popularity (baseline),0.0,0.0
+Home country,Japan,324,Content-based,0.10802469135802469,0.0601537026831028
+Home country,Japan,324,Item-kNN CF,0.1574074074074074,0.07658380649278028
+Home country,Japan,324,SVD (MF),0.08950617283950617,0.03923429452675554
+Home country,Japan,324,SVD pop-discounted,0.07716049382716049,0.036897444213448136
+Home country,Japan,324,Hybrid (SVD+kNN+content),0.1574074074074074,0.07843783886988061
+Main interest,Culture & History,965,Popularity (baseline),0.04870466321243523,0.020560207503588956
+Main interest,Culture & History,965,Content-based,0.09326424870466321,0.04291177594168878
+Main interest,Culture & History,965,Item-kNN CF,0.21139896373056996,0.1073588665219798
+Main interest,Culture & History,965,SVD (MF),0.16373056994818652,0.08802024373008721
+Main interest,Culture & History,965,SVD pop-discounted,0.15233160621761657,0.08263644370116716
+Main interest,Culture & History,965,Hybrid (SVD+kNN+content),0.22279792746113988,0.1094288936226293
+Main interest,Nature & Outdoors,993,Popularity (baseline),0.07250755287009064,0.031821358395220635
+Main interest,Nature & Outdoors,993,Content-based,0.14098690835850958,0.06688242087046993
+Main interest,Nature & Outdoors,993,Item-kNN CF,0.297079556898288,0.16105591742211972
+Main interest,Nature & Outdoors,993,SVD (MF),0.20342396777442096,0.11493897947129356
+Main interest,Nature & Outdoors,993,SVD pop-discounted,0.20040281973816718,0.11129576880392517
+Main interest,Nature & Outdoors,993,Hybrid (SVD+kNN+content),0.30513595166163143,0.16544221907002976
+Main interest,Religious & Spiritual,375,Popularity (baseline),0.013333333333333334,0.007780835996674327
+Main interest,Religious & Spiritual,375,Content-based,0.09866666666666667,0.048086767729170886
+Main interest,Religious & Spiritual,375,Item-kNN CF,0.208,0.11006533045904562
+Main interest,Religious & Spiritual,375,SVD (MF),0.11733333333333333,0.062347243305930104
+Main interest,Religious & Spiritual,375,SVD pop-discounted,0.10933333333333334,0.056393148082416446
+Main interest,Religious & Spiritual,375,Hybrid (SVD+kNN+content),0.19733333333333333,0.10524124795860292
+Main interest,Landmarks & Views,1751,Popularity (baseline),0.1604797258709309,0.08413081943359817
+Main interest,Landmarks & Views,1751,Content-based,0.15476870359794404,0.07747621476958681
+Main interest,Landmarks & Views,1751,Item-kNN CF,0.346087949743004,0.1920454040410885
+Main interest,Landmarks & Views,1751,SVD (MF),0.1393489434608795,0.07342802602332202
+Main interest,Landmarks & Views,1751,SVD pop-discounted,0.13592233009708737,0.07127389742834937
+Main interest,Landmarks & Views,1751,Hybrid (SVD+kNN+content),0.35351227869788693,0.19666675398128888
+Main interest,Beaches & Water,755,Popularity (baseline),0.13774834437086092,0.06191087160837372
+Main interest,Beaches & Water,755,Content-based,0.10728476821192053,0.04806548687444818
+Main interest,Beaches & Water,755,Item-kNN CF,0.304635761589404,0.16079949447974506
+Main interest,Beaches & Water,755,SVD (MF),0.1562913907284768,0.08751398946838024
+Main interest,Beaches & Water,755,SVD pop-discounted,0.14437086092715232,0.08072104630241403
+Main interest,Beaches & Water,755,Hybrid (SVD+kNN+content),0.3125827814569536,0.16400715840360863
+Main interest,Family & Fun,136,Popularity (baseline),0.014705882352941176,0.0070901697566528735
+Main interest,Family & Fun,136,Content-based,0.19117647058823528,0.0912849371853389
+Main interest,Family & Fun,136,Item-kNN CF,0.23529411764705882,0.12936541099415444
+Main interest,Family & Fun,136,SVD (MF),0.15441176470588236,0.0873784014862164
+Main interest,Family & Fun,136,SVD pop-discounted,0.13970588235294118,0.08598150451347089
+Main interest,Family & Fun,136,Hybrid (SVD+kNN+content),0.22058823529411764,0.12588437104913047

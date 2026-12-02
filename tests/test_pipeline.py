@@ -53,3 +53,31 @@ def test_models_exclude_seen_and_metrics(data):
         assert not any(R[uu, i] for uu, row in zip(u, rec) for i in row)
     mm = ranking_metrics(np.array([[1, 2, 3]]), np.array([2]), (3,))
     assert mm["HR@3"] == 1 and abs(mm["NDCG@3"] - 1 / np.log2(3)) < 1e-9
+
+
+def test_extra_analysis_helpers(data):
+    from touristrec.evaluation import hit_curve, per_user_scores
+    from touristrec.models import ContentBasedRecommender
+    from touristrec.recommend import ColdStartRecommender, plan_trip, rerank
+
+    rec = np.array([[1, 2, 3], [4, 5, 6]])
+    s = per_user_scores(rec, np.array([2, 9]), 3)
+    assert s["HR"].tolist() == [1.0, 0.0] and abs(s["NDCG"][0] - 1 / np.log2(3)) < 1e-9
+    assert hit_curve(rec, np.array([2, 9]), 3).tolist() == [0.0, 0.5, 0.5]
+
+    from touristrec.prepare import make_labels
+
+    inter, items, users = data
+    items = items.assign(name=np.nan)
+    items["label"] = make_labels(items)          # load_processed adds this column in the real app
+    tr, va, te, _ = temporal_leave_one_out(inter)
+    R = to_matrix(tr, len(users), len(items))
+    pop = PopularityRecommender().fit(R, items)
+    content = ContentBasedRecommender().fit(R, items)
+    out = rerank(content, 0, items, content.F, pop.pop, k=10, variety=0.5, hidden_gems=0.5)
+    assert len(out) == 10 and out["item_idx"].is_unique
+    assert not any(R[0, i] for i in out["item_idx"])
+
+    cold = ColdStartRecommender(items)
+    plan, summ = plan_trip(cold, {"Nature & Outdoors": 5, "Culture & History": 3}, days=2, hours_per_day=8.0)
+    assert summ["stops"] == len(plan) > 0 and plan.groupby("day")["visit_hours"].sum().max() <= 8.0

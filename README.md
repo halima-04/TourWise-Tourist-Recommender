@@ -120,6 +120,7 @@ Raw data -> Cleaning -> EDA -> Interaction matrix -> Baseline -> Personalised mo
 | Split and matrices | `src/touristrec/splits.py` |
 | Models | `src/touristrec/models.py` |
 | Evaluation | `scripts/02_run_experiments.py`, `src/touristrec/evaluation.py`, `pipeline.py` |
+| Confidence intervals, segments, exposure | `scripts/03_extra_analysis.py` |
 | Top-N and explanations | `src/touristrec/recommend.py` |
 | Prototype | `app/streamlit_app.py` |
 
@@ -206,7 +207,10 @@ Each recommendation in the demo comes with a short explanation (similar visited 
 
 Because the ratings are synthetic and built mainly from item quality and user bias, matrix factorisation adds nothing beyond the bias baseline. These numbers show that the method works, not real-world rating accuracy.
 
-### 8.4 Key findings
+### 8.4 Confidence intervals and fairness
+`scripts/03_extra_analysis.py` adds 95% bootstrap confidence intervals and paired significance tests for every model comparison (for example, whether the Hybrid really beats Item-kNN), HR@K curves for K = 1 to 50, accuracy by traveller segment (activity level, budget level, home country, main interest) and the share of Top-10 recommendations going to each country and theme. These are shown on the dashboard's **Results** and **Fairness and segments** pages and saved in `reports/` (`bootstrap_ci.csv`, `paired_differences.csv`, `hr_curve.csv`, `segment_results.csv`, `exposure_country.csv`, `exposure_theme.csv`).
+
+### 8.5 Key findings
 - Every personalised model beats the popularity baseline; Item-kNN and the hybrid are about 3x better on HR@10 and NDCG@10.
 - The tuned hybrid gave SVD a weight of 0, so it is effectively kNN + content + a small popularity term; it is comparable to Item-kNN.
 - Popularity recommends the same few places to everyone (0.5% coverage, Gini 0.997).
@@ -236,9 +240,13 @@ An interactive Streamlit dashboard explains the whole project and runs the recom
 | Data and cleaning | Source, real vs synthetic fields, cleaning funnel charts, data samples |
 | Exploratory analysis | Long tail, traveller activity, themes, countries, cities, world map, synthetic fields |
 | Models and method | Split, model descriptions, metrics, SVD and hybrid tuning |
-| Results | Accuracy table and charts, beyond-accuracy comparison, trade-off plot, rating prediction |
+| Results | Accuracy table and charts, **95% bootstrap confidence intervals and paired significance tests**, HR@K curves, beyond-accuracy comparison, trade-off plot, rating prediction |
+| Fairness and segments | Accuracy by traveller group (activity, budget, home country, main interest) and **exposure of countries and themes** in the recommendations |
 | Discussion | Sparsity, cold start, privacy, fairness, explainability, limitations |
-| Recommendation demo | Top-10 for an existing traveller (any model, filters, map, explanations, comparison with popularity) or a new traveller from interests |
+| Recommendation demo | Top-10 for an existing traveller (any model, filters, map, explanations), **variety and hidden-gems re-ranking**, **score breakdown per recommendation**, comparison with popularity, CSV download; or a new traveller from interests |
+| Trip planner | Choose a country or city, days, interests and budget; get a day-by-day plan with estimated cost and a map |
+| Attraction explorer | Pick an attraction and see which places the same travellers visit and which are similar in content |
+| About and reproduce | Run steps, data citation, real vs synthetic summary |
 
 ```bash
 python -m streamlit run app/streamlit_app.py
@@ -276,7 +284,11 @@ python -m streamlit run app/streamlit_app.py
    ```bash
    python scripts/02_run_experiments.py
    ```
-4. Launch the dashboard:
+4. Confidence intervals, segment results and exposure tables (fast; reuses the tuned settings from step 3):
+   ```bash
+   python scripts/03_extra_analysis.py
+   ```
+5. Launch the dashboard:
    ```bash
    python -m streamlit run app/streamlit_app.py
    ```
@@ -298,7 +310,7 @@ Open the project folder, select a Python interpreter that has the requirements, 
 app/                 streamlit_app.py            dashboard and live demo
 src/touristrec/      config, data_loading, prepare, synth, splits, models,
                      evaluation, recommend, pipeline, viz
-scripts/             01_build_dataset.py, 02_run_experiments.py
+scripts/             01_build_dataset.py, 02_run_experiments.py, 03_extra_analysis.py
 notebooks/           tourist_recommender.ipynb   end-to-end notebook (Colab and VS Code)
 tests/               test_pipeline.py, make_sample_raw.py
 docs/                DATA_DICTIONARY.md, REPORT_OUTLINE.md
@@ -313,7 +325,7 @@ data/processed/      cleaned, enriched dataset (parquet and csv.gz)
 
 - All randomness (user cap, synthetic fields, evaluation sample, SVD) uses seed 42 (`src/touristrec/config.py`), so reruns give the same data and results.
 - Tuning uses the validation split only; the test split is scored once.
-- Tests (`python -m pytest -q tests`) check dataset size requirements, synthetic field ranges, absence of leakage between train and test, that recommendations exclude seen items, and the metric formulas. They run on a small **fake** dataset in the raw Foursquare format (`tests/make_sample_raw.py`); it is for smoke testing only and never used for reported results.
+- Tests (`python -m pytest -q tests`) check dataset size requirements, synthetic field ranges, absence of leakage between train and test, that recommendations exclude seen items, the metric formulas, and the re-ranking and trip-planner logic. They run on a small **fake** dataset in the raw Foursquare format (`tests/make_sample_raw.py`); it is for smoke testing only and never used for reported results.
 
 ---
 

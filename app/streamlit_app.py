@@ -1,11 +1,11 @@
-"""Tourist Attraction Recommender: project dashboard + live demo.
+"""TourWise: Tourist Attraction Recommender, project dashboard + live tools.
 
 Run:  python -m streamlit run app/streamlit_app.py
 
 Pages: Overview, Data and cleaning, Exploratory analysis, Models and method, Results,
-Discussion, Recommendation demo. Everything is read from data/processed and reports/
-(produced by scripts/01_build_dataset.py and scripts/02_run_experiments.py), so the
-numbers on screen always match the latest run.
+Fairness and segments, Discussion, Recommendation demo, Trip planner, Attraction explorer,
+About and reproduce. Everything is read from data/processed and reports/ (produced by
+scripts/01_build_dataset.py, 02_run_experiments.py and 03_extra_analysis.py).
 """
 import json
 import sys
@@ -22,15 +22,17 @@ sys.path.insert(0, str(ROOT / "src"))
 from touristrec import config  # noqa: E402
 from touristrec.pipeline import fit_models, make_hybrid  # noqa: E402
 from touristrec.prepare import load_processed  # noqa: E402
-from touristrec.recommend import ColdStartRecommender, explain, top_n_table  # noqa: E402
+from touristrec.recommend import (ColdStartRecommender, explain, list_stats, plan_trip, rerank,  # noqa: E402
+                                  score_breakdown, similar_items, top_n_table)
 from touristrec.splits import temporal_leave_one_out, to_matrix  # noqa: E402
 
-NAVY, TEAL, GREY = "#0B2545", "#13A89E", "#8D99AE"
+NAVY, TEAL, GREY, AMBER = "#0B2545", "#13A89E", "#8D99AE", "#E09F3E"
 AUTHOR = "Halima Mahdi Mohammed · ID 670315"
+REPO = "https://github.com/halima-04/TourWise-Tourist-Recommender"
 REPORTS, PROC = Path(config.REPORTS_DIR), Path(config.PROCESSED_DIR)
 DEFAULT_W = {"svd": 1.0, "knn": 0.5, "content": 0.25, "pop": 0.0}
 
-st.set_page_config(page_title="Tourist Attraction Recommender", page_icon="\U0001F9ED", layout="wide")
+st.set_page_config(page_title="TourWise: Tourist Attraction Recommender", page_icon="\U0001F9ED", layout="wide")
 st.markdown(
     f"""<style>
     h1, h2, h3 {{ color: {NAVY}; }}
@@ -61,6 +63,12 @@ def get_table(name):
 
 
 @st.cache_data
+def get_csv(name):
+    p = REPORTS / name
+    return pd.read_csv(p) if p.exists() else None
+
+
+@st.cache_data
 def get_json(path):
     p = Path(path)
     return json.loads(p.read_text()) if p.exists() else None
@@ -74,6 +82,11 @@ def get_models():
     models = fit_models(R, items, sf["n_factors"] if sf else 32)
     models["hybrid"] = make_hybrid(models, R, get_json(REPORTS / "hybrid_weights.json") or DEFAULT_W)
     return models, ColdStartRecommender(items)
+
+
+@st.cache_resource
+def get_cold():
+    return ColdStartRecommender(get_data()[1])
 
 
 try:
@@ -115,11 +128,15 @@ def val(model, metric):
     return float(res.loc[model, metric]) if res is not None and model in res.index and metric in res else None
 
 
-def need(df, what):
+def need(df, what, script="02_run_experiments.py"):
     if df is None:
-        st.warning(f"{what} not found in `reports/`. Run `scripts/02_run_experiments.py` and copy `reports/` here.")
+        st.warning(f"{what} not found in `reports/`. Run `scripts/{script}` and copy `reports/` here.")
         return False
     return True
+
+
+def download(df, label, fname, index=False):
+    st.download_button(label, df.to_csv(index=index).encode("utf-8"), file_name=fname, mime="text/csv")
 
 
 POP, CONTENT, KNN, SVD, SVDD, HYB = ("Popularity (baseline)", "Content-based", "Item-kNN CF", "SVD (MF)",
@@ -128,7 +145,7 @@ POP, CONTENT, KNN, SVD, SVDD, HYB = ("Popularity (baseline)", "Content-based", "
 
 # ----------------------------------------------------------------------------- pages
 def page_overview():
-    st.title("\U0001F9ED Tourist Attraction Recommender")
+    st.title("\U0001F9ED TourWise: Tourist Attraction Recommender")
     st.caption(f"DSA 4060XA Recommender Systems · Individual project · USIU-Africa · {AUTHOR}")
     st.markdown(
         "**Problem.** A traveller faces thousands of possible attractions worldwide. This project builds a "
@@ -170,9 +187,13 @@ def page_overview():
         "- **Data and cleaning:** where the data comes from, what is real and what is synthetic, and what was filtered.\n"
         "- **Exploratory analysis:** sparsity, popularity long tail, themes, countries and a world map.\n"
         "- **Models and method:** the split, the five recommenders and how they were tuned.\n"
-        "- **Results:** accuracy and beyond-accuracy comparison, rating prediction.\n"
+        "- **Results:** accuracy with confidence intervals, beyond-accuracy comparison, rating prediction.\n"
+        "- **Fairness and segments:** who the models work well for, and which countries and themes get recommended.\n"
         "- **Discussion:** cold start, popularity bias, privacy, fairness, explainability, limitations.\n"
-        "- **Recommendation demo:** pick a traveller (or describe a new one) and get a personalised Top-10.")
+        "- **Recommendation demo:** a personalised Top-10 with explanations, a variety / hidden-gems control and a score breakdown.\n"
+        "- **Trip planner:** a day-by-day plan for a destination, interests and budget.\n"
+        "- **Attraction explorer:** pick an attraction and see similar places.\n"
+        "- **About and reproduce:** how to rerun everything, plus the dataset citation.")
 
 
 def page_data():
@@ -358,6 +379,7 @@ def page_results():
     st.header("1. Ranking accuracy (test set)")
     st.dataframe(res[[f"{m}@{k}" for k in ks for m in ("HR", "NDCG", "MRR")]].style.format("{:.4f}").highlight_max(axis=0, color="#cdeee9"),
                  width="stretch")
+    download(res, "Download ranking results (CSV)", "results_ranking.csv", index=True)
     k = st.radio("Show chart for K =", ks, index=ks.index(10) if 10 in ks else 0, horizontal=True)
     long = res[[f"HR@{k}", f"NDCG@{k}", f"MRR@{k}"]].rename_axis("model").reset_index().melt("model", var_name="metric", value_name="score")
     st.altair_chart(alt.Chart(long).mark_bar().encode(
@@ -370,10 +392,48 @@ def page_results():
         g_hr = val(best, "HR@10") / val(POP, "HR@10")
         g_nd = val(best, "NDCG@10") / val(POP, "NDCG@10")
         st.success(f"**{best}** is the best model on NDCG@10 ({val(best, 'NDCG@10'):.3f}), about {g_nd:.1f}x the popularity baseline "
-                   f"({val(POP, 'NDCG@10'):.3f}); HR@10 is {val(best, 'HR@10'):.3f} vs {val(POP, 'HR@10'):.3f} ({g_hr:.1f}x). "
-                   f"Evaluation used a random sample of up to 5,000 test travellers, so gaps below about 0.01 are within sampling noise.")
+                   f"({val(POP, 'NDCG@10'):.3f}); HR@10 is {val(best, 'HR@10'):.3f} vs {val(POP, 'HR@10'):.3f} ({g_hr:.1f}x).")
 
-    st.header("2. Beyond accuracy")
+    st.header("2. How certain are these numbers? (95% confidence intervals)")
+    ci, pdiff = get_csv("bootstrap_ci.csv"), get_csv("paired_differences.csv")
+    if ci is None or pdiff is None:
+        need(None, "bootstrap_ci.csv", "03_extra_analysis.py")
+    else:
+        info = get_json(REPORTS / "eval_sample.json") or {}
+        st.caption(f"Bootstrap with {info.get('n_bootstrap', 1000)} resamples of {info.get('n_eval_users', 'the')} evaluated test travellers. "
+                   "If two intervals overlap, that alone does not mean no difference; the paired comparison below is the proper test.")
+        metric = st.radio("Metric", ["HR@10", "NDCG@10", "MRR@10"], horizontal=True, key="cim")
+        d = ci[ci["metric"] == metric]
+        base = alt.Chart(d).encode(y=alt.Y("model:N", sort=list(res.index), title=None))
+        rule = base.mark_rule(color=NAVY, strokeWidth=3).encode(x=alt.X("lo:Q", title=metric, scale=alt.Scale(zero=False)), x2="hi:Q")
+        pts = base.mark_point(filled=True, color=TEAL, size=120).encode(
+            x="mean:Q", tooltip=["model", alt.Tooltip("mean:Q", format=".4f"), alt.Tooltip("lo:Q", format=".4f"), alt.Tooltip("hi:Q", format=".4f")])
+        st.altair_chart((rule + pts).properties(height=260, width="container"))
+        st.markdown("**Paired differences** (same resamples for both models; significant when the interval excludes 0)")
+        pd10 = pdiff[pdiff["metric"] == metric].copy()
+        pd10["significant"] = np.where((pd10["lo"] > 0) | (pd10["hi"] < 0), "Yes", "No")
+        pd10["comparison"] = pd10["model_a"] + " minus " + pd10["model_b"]
+        st.dataframe(pd10[["comparison", "diff", "lo", "hi", "significant"]].style.format({"diff": "{:+.4f}", "lo": "{:+.4f}", "hi": "{:+.4f}"}),
+                     hide_index=True, width="stretch")
+        row = pd10[(pd10["model_a"] == HYB) & (pd10["model_b"] == KNN)]
+        if len(row):
+            r = row.iloc[0]
+            msg = ("a statistically significant difference" if r["significant"] == "Yes"
+                   else "no statistically significant difference")
+            st.info(f"Hybrid vs Item-kNN on {metric}: {r['diff']:+.4f} (95% CI {r['lo']:+.4f} to {r['hi']:+.4f}), {msg}.")
+
+    st.header("3. Hit rate as the list gets longer")
+    hc = get_csv("hr_curve.csv")
+    if hc is None:
+        need(None, "hr_curve.csv", "03_extra_analysis.py")
+    else:
+        lng = hc.melt("K", var_name="model", value_name="HR")
+        st.altair_chart(alt.Chart(lng).mark_line().encode(
+            x=alt.X("K:Q", title="List length K"), y=alt.Y("HR:Q", title="Hit rate (HR@K)"),
+            color=alt.Color("model:N", scale=alt.Scale(scheme="tableau10")), tooltip=["model", "K", alt.Tooltip("HR:Q", format=".3f")]
+        ).properties(height=330, width="container"))
+
+    st.header("4. Beyond accuracy")
     ba = [c for c in res.columns if c.endswith("@10") and not c.startswith(("HR", "NDCG", "MRR"))]
     st.dataframe(res[ba].style.format("{:.4f}"), width="stretch")
     mname = st.selectbox("Compare models on", ba, index=ba.index("Coverage@10") if "Coverage@10" in ba else 0)
@@ -391,7 +451,7 @@ def page_results():
     st.caption("Models toward the top right would be both accurate and different from the crowd. Popularity is accurate-ish but "
                "narrow; content-based is novel but less accurate; kNN and hybrid balance both.")
 
-    st.header("3. Rating prediction (supplementary)")
+    st.header("5. Rating prediction (supplementary)")
     if rate is not None:
         c = st.columns(2)
         c[0].dataframe(rate.style.format("{:.4f}"), width="stretch")
@@ -406,6 +466,71 @@ def page_results():
                 c.image(str(f), caption=f.stem.replace("_", " "))
 
 
+def page_fairness():
+    st.title("Fairness and segments")
+    st.markdown("Do the recommenders work equally well for everyone, and do they spread recommendations fairly across countries and themes? "
+                "All numbers come from the same test travellers as the Results page.")
+    seg, exc, ext = get_csv("segment_results.csv"), get_csv("exposure_country.csv"), get_csv("exposure_theme.csv")
+    if seg is None or exc is None or ext is None:
+        need(None, "segment_results.csv and exposure tables", "03_extra_analysis.py")
+        return
+
+    st.header("1. Who do the models work well for?")
+    c = st.columns([1, 2])
+    stype = c[0].selectbox("Group travellers by", list(seg["segment_type"].unique()))
+    models_all = list(seg["model"].unique())
+    default = [m for m in (POP, KNN, HYB) if m in models_all] or models_all[:3]
+    chosen = c[1].multiselect("Models", models_all, default=default)
+    metric = st.radio("Metric", ["HR@10", "NDCG@10"], horizontal=True, key="segm")
+    d = seg[(seg["segment_type"] == stype) & (seg["model"].isin(chosen))]
+    if d.empty:
+        st.info("Choose at least one model.")
+    else:
+        order = list(d.drop_duplicates("segment").sort_values("n_users", ascending=False)["segment"])
+        st.altair_chart(alt.Chart(d).mark_bar().encode(
+            x=alt.X("segment:N", sort=order, title=None, axis=alt.Axis(labelAngle=-20)), xOffset="model:N", y=alt.Y(f"{metric}:Q"),
+            color=alt.Color("model:N", scale=alt.Scale(scheme="tableau10")),
+            tooltip=["segment", "model", "n_users", alt.Tooltip(f"{metric}:Q", format=".3f")]).properties(height=340, width="container"))
+        sizes = d.drop_duplicates("segment")[["segment", "n_users"]].set_index("segment")
+        st.dataframe(sizes.T, width="stretch")
+        h = d[d["model"] == (HYB if HYB in chosen else chosen[0])]
+        if len(h) > 1:
+            lo, hi = h.loc[h[metric].idxmin()], h.loc[h[metric].idxmax()]
+            st.info(f"For **{h['model'].iloc[0]}**, {metric} ranges from {lo[metric]:.3f} ({lo['segment']}, {int(lo['n_users'])} travellers) "
+                    f"to {hi[metric]:.3f} ({hi['segment']}, {int(hi['n_users'])} travellers). Small groups give noisier estimates.")
+        download(seg, "Download all segment results (CSV)", "segment_results.csv")
+
+    st.header("2. Which countries and themes get recommended?")
+    st.markdown("Compare each country's share of the **catalogue**, its share of real **interactions**, and its share of the model's Top-10 "
+                "**recommendations**. Recommendations far above the interaction share amplify popularity; far below means under-exposure.")
+    model = st.selectbox("Model", [c for c in exc.columns if c not in ("country", "catalogue_share", "interaction_share")],
+                         index=[c for c in exc.columns if c not in ("country", "catalogue_share", "interaction_share")].index(HYB)
+                         if HYB in exc.columns else 0, key="expm")
+    top = st.slider("Show top N countries by interaction share", 5, min(25, len(exc)), min(12, len(exc)))
+    sub = exc.head(top)
+    long = sub.melt("country", value_vars=["catalogue_share", "interaction_share", model], var_name="what", value_name="share")
+    long["what"] = long["what"].replace({"catalogue_share": "Share of catalogue", "interaction_share": "Share of interactions", model: "Share of recommendations"})
+    st.altair_chart(alt.Chart(long).mark_bar().encode(
+        y=alt.Y("country:N", sort=list(sub["country"]), title=None), yOffset="what:N",
+        x=alt.X("share:Q", axis=alt.Axis(format="%"), title=None),
+        color=alt.Color("what:N", scale=alt.Scale(range=[GREY, NAVY, TEAL]), title=None),
+        tooltip=["country", "what", alt.Tooltip("share:Q", format=".1%")]).properties(height=max(260, 34 * top), width="container"))
+    top3 = exc[model].sort_values(ascending=False).head(3).sum()
+    ratio = (exc[model] / exc["interaction_share"].replace(0, np.nan)).replace([np.inf], np.nan)
+    under = exc.loc[(ratio < 0.5) & (exc["interaction_share"] >= 0.01), "country"].tolist()
+    st.info(f"The 3 most-recommended countries receive {top3:.0%} of all Top-10 recommendations from {model}."
+            + (f" Under-exposed relative to their real interactions (less than half): {', '.join(under[:8])}." if under else ""))
+
+    st.markdown("**By theme**")
+    tm = ext.melt("theme", value_vars=["catalogue_share", "interaction_share", model], var_name="what", value_name="share")
+    tm["what"] = tm["what"].replace({"catalogue_share": "Share of catalogue", "interaction_share": "Share of interactions", model: "Share of recommendations"})
+    st.altair_chart(alt.Chart(tm).mark_bar().encode(
+        y=alt.Y("theme:N", sort=list(ext["theme"]), title=None), yOffset="what:N", x=alt.X("share:Q", axis=alt.Axis(format="%"), title=None),
+        color=alt.Color("what:N", scale=alt.Scale(range=[GREY, NAVY, TEAL]), title=None),
+        tooltip=["theme", "what", alt.Tooltip("share:Q", format=".1%")]).properties(height=300, width="container"))
+    download(exc, "Download country exposure (CSV)", "exposure_country.csv")
+
+
 def page_discussion():
     st.title("Discussion and limitations")
     n_u, n_i, n_x = len(users), len(items), len(inter)
@@ -414,31 +539,32 @@ def page_discussion():
     st.header("Sparsity and popularity bias")
     st.markdown(f"Only {dens:.2%} of the traveller–attraction matrix is filled. The popularity baseline "
                 + (f"covers {cov_pop:.1%} of attractions (Gini {gini_pop:.3f}) and gives everyone nearly the same list. " if cov_pop else "")
-                + "Personalised models spread recommendations across much more of the catalogue.")
+                + "Personalised models spread recommendations across much more of the catalogue. The demo's *hidden gems* control shows how "
+                  "re-ranking can push recommendations further down the long tail at some cost in relevance.")
     st.header("Accuracy vs diversity and novelty")
     st.markdown("Collaborative filtering (Item-kNN) and the hybrid were the most accurate. Content-based filtering gives the most novel and "
                 "widely covering lists but repeats near-copies of past visits (low diversity inside a list). A popularity discount on SVD trades "
-                "a little accuracy for more coverage and novelty. The hybrid is comparable to Item-kNN; differences are within sampling noise.")
+                "a little accuracy for more coverage and novelty. Confidence intervals on the Results page show which differences are real.")
     st.header("Cold start")
-    st.markdown("New travellers have no history, so collaborative models cannot score them. The demo's *new traveller* mode uses stated "
+    st.markdown("New travellers have no history, so collaborative models cannot score them. The *new traveller* mode and the Trip planner use stated "
                 "interests, budget and country, ranked by quality and popularity. New attractions with no visits are not handled by the "
                 "collaborative models (they were excluded from evaluation); content features could place them in future work.")
     st.header("Privacy")
     st.markdown("Check-ins are location traces. Even with anonymised IDs, visit patterns and a home country can identify people. A real system "
                 "would need consent, data minimisation and possibly aggregation or noise.")
     st.header("Fairness")
-    st.markdown("Recommendations stay close to where a traveller already goes (about 1-2 countries per Top-10 list), and well-covered cities "
-                "attract more recommendations, so lesser-known destinations are under-exposed. Coverage and countries-per-list expose this, "
-                "and popularity discounting is one mitigation.")
+    st.markdown("Recommendations stay close to where a traveller already goes, and well-covered countries and cities attract more recommendations, "
+                "so lesser-known destinations are under-exposed. The Fairness and segments page quantifies this by traveller group, country and theme, "
+                "and popularity discounting or the hidden-gems control are possible mitigations.")
     st.header("Explainability")
-    st.markdown("Each demo recommendation has a short reason: travellers who visited a similar place also visit it, a match with the "
-                "traveller's main interests, or a place in their home country.")
+    st.markdown("Each demo recommendation has a short reason and a breakdown showing how much each signal (similar travellers, interests, "
+                "popularity) contributed to its score.")
     st.header("Limitations")
     st.markdown("- Foursquare data is from 2012-2013, and the public file has no venue names (attractions are labelled by category and city).\n"
                 "- Price, budget and ratings are synthetic.\n- One held-out visit per traveller; users are not guaranteed to be tourists.\n"
                 "- A random user cap of 15,000 limits country coverage.")
     st.header("Future work")
-    st.markdown("Add venue names and text descriptions, real ratings, time and season, group travel and a diversity-aware re-ranking step.")
+    st.markdown("Add venue names and text descriptions, real ratings, time and season, group travel and fairness constraints across countries.")
 
 
 def page_demo():
@@ -466,15 +592,49 @@ def page_demo():
         hist = inter[inter["user_idx"] == uid].merge(items[["item_idx", "label", "theme", "country"]], on="item_idx")
         with st.expander("Visit history"):
             st.dataframe(hist[["label", "theme", "country", "n_checkins", "rating"]], hide_index=True, width="stretch")
+
+        st.markdown("**Tune the list** (re-ranks the model's top 200 candidates)")
+        c = st.columns(2)
+        variety = c[0].slider("Variety: avoid near-duplicates", 0.0, 1.0, 0.0, 0.1)
+        gems = c[1].slider("Hidden gems: favour less popular places", 0.0, 1.0, 0.0, 0.1)
         filt = {"max_fee": max_fee, "countries": countries}
-        rec = top_n_table(models[model_key], uid, items, k=k, filters=filt)
+        base_rec = top_n_table(models[model_key], uid, items, k=k, filters=filt)
+        tuned = variety > 0 or gems > 0
+        F, pop = models["content"].F, models["pop"].pop
+        rec = rerank(models[model_key], uid, items, F, pop, k=k, variety=variety, hidden_gems=gems, filters=filt) if tuned else base_rec
+
         st.subheader(f"Top {len(rec)} recommendations")
         if rec.empty:
             st.warning("No results with these filters. Relax the country or fee filter.")
         else:
+            rec = rec.copy()
             rec["why"] = [explain(uid, int(i), models["knn"], models["content"], items, users) for i in rec["item_idx"]]
             st.dataframe(rec.drop(columns=["lat", "lon", "item_idx"]), hide_index=True, width="stretch")
+            download(rec.drop(columns=["lat", "lon", "item_idx"]), "Download this list (CSV)", f"recommendations_user_{uid}.csv")
             st.map(rec.rename(columns={"lon": "longitude", "lat": "latitude"})[["latitude", "longitude"]], color=TEAL)
+
+            if tuned and len(base_rec):
+                a = list_stats(base_rec["item_idx"], items, F, pop, len(users))
+                b = list_stats(rec["item_idx"], items, F, pop, len(users))
+                st.markdown("**What the re-ranking changed**")
+                st.dataframe(pd.DataFrame({"Original list": a, "Re-ranked list": b}).style.format("{:,.2f}"), width="stretch")
+                st.caption(f"{len(set(rec['item_idx']) & set(base_rec['item_idx']))} of {len(rec)} places are unchanged. "
+                           "More variety and hidden gems usually raise novelty, at some cost in how closely the list matches past behaviour.")
+
+            with st.expander("What drove each recommendation? (score breakdown)"):
+                bd = score_breakdown(models, uid, rec["item_idx"].to_numpy())
+                if bd.empty:
+                    st.info("No signals to show.")
+                else:
+                    bd.index = rec["rank"].astype(str).to_numpy()
+                    lg = bd.rename_axis("rank").reset_index().melt("rank", var_name="signal", value_name="contribution")
+                    st.altair_chart(alt.Chart(lg).mark_bar().encode(
+                        y=alt.Y("rank:N", sort=list(bd.index), title="Recommendation rank"), x=alt.X("contribution:Q", title="Contribution to hybrid score"),
+                        color=alt.Color("signal:N", scale=alt.Scale(range=[NAVY, TEAL, AMBER, GREY]), title=None),
+                        tooltip=["rank", "signal", alt.Tooltip("contribution:Q", format=".2f")]).properties(height=300, width="container"))
+                    st.caption("Each bar splits the hybrid model's score into the signals that contributed (weights tuned on validation). "
+                               "Negative values mean the signal ranked that place below average for this traveller.")
+
         if st.checkbox("Compare with the popularity baseline"):
             base = top_n_table(models["pop"], uid, items, k=k, filters=filt)
             st.dataframe(base.drop(columns=["lat", "lon", "item_idx"]), hide_index=True, width="stretch")
@@ -493,16 +653,115 @@ def page_demo():
             st.subheader(f"Top {len(rec)} recommendations")
             st.dataframe(rec.drop(columns=["lat", "lon", "item_idx"]), hide_index=True, width="stretch")
             if len(rec):
+                download(rec.drop(columns=["lat", "lon", "item_idx"]), "Download this list (CSV)", "recommendations_new_traveller.csv")
                 st.map(rec.rename(columns={"lon": "longitude", "lat": "latitude"})[["latitude", "longitude"]], color=TEAL)
+
+
+def page_planner():
+    st.title("Trip planner")
+    st.markdown("Choose where you are going, what you like and how much you want to spend. The planner picks the best-matching attractions "
+                "(interests, quality, popularity, budget) and packs them into days by visit time and distance.")
+    cold = get_cold()
+    c = st.columns(4)
+    country = c[0].selectbox("Destination country", sorted(items["country"].dropna().unique()))
+    cities = sorted(items.loc[items["country"] == country, "city"].unique())
+    city = c[1].selectbox("City (optional)", ["Any city"] + cities)
+    days = c[2].slider("Days", 1, 7, 3)
+    fee = c[3].slider("Max entry fee per attraction (USD)", 0, 100, 40, step=5)
+    c = st.columns(2)
+    hours = c[0].slider("Sightseeing hours per day", 3, 10, 7)
+    per_day = c[1].slider("Max stops per day", 2, 7, 5)
+    st.markdown("**Interests**")
+    cols = st.columns(4)
+    interests = {t: cols[i % 4].slider(t, 0, 5, 3 if i < 2 else 1) for i, t in enumerate(sorted(items["theme"].unique()))}
+    if sum(interests.values()) == 0:
+        st.info("Pick at least one interest above.")
+        return
+    plan, summ = plan_trip(cold, interests, days=days, hours_per_day=float(hours), max_fee=float(fee), countries=[country],
+                           cities=None if city == "Any city" else [city], per_day=per_day)
+    if plan.empty:
+        st.warning("No attractions match these filters. Try another city, a higher fee limit or more interests.")
+        return
+    m = st.columns(3)
+    m[0].metric("Stops", summ["stops"])
+    m[1].metric("Estimated entry cost (USD)", f"{summ['total_fee']:.0f}")
+    m[2].metric("Sightseeing time (hours)", f"{summ['total_hours']:.1f}")
+    for d, g in plan.groupby("day"):
+        st.subheader(f"Day {d}")
+        t = g[["stop", "label", "theme", "city", "entry_fee_usd", "visit_hours", "avg_rating"]]
+        st.dataframe(t, hide_index=True, width="stretch")
+        st.caption(f"Day {d}: about {g['visit_hours'].sum():.1f} hours, entry cost about {g['entry_fee_usd'].sum():.0f} USD.")
+    st.markdown("**Map of all stops**")
+    st.map(plan.rename(columns={"lon": "longitude", "lat": "latitude"})[["latitude", "longitude"]], color=TEAL)
+    download(plan.drop(columns=["lat", "lon"]), "Download the plan (CSV)", "trip_plan.csv")
+    st.caption("Entry fees and visit times are synthetic estimates, not real prices. Stops within a day are ordered by nearest neighbour.")
+
+
+def page_explorer():
+    st.title("Attraction explorer")
+    st.markdown("Pick an attraction and see which places are visited by the same travellers (collaborative) and which are similar in "
+                "theme, category and location (content).")
+    models, _ = get_models()
+    c = st.columns(3)
+    country = c[0].selectbox("Country", sorted(items["country"].dropna().unique()))
+    sub = items[items["country"] == country]
+    themes = sorted(sub["theme"].unique())
+    theme = c[1].selectbox("Theme", ["Any theme"] + themes)
+    if theme != "Any theme":
+        sub = sub[sub["theme"] == theme]
+    sub = sub.sort_values("n_users", ascending=False).head(300)
+    idx = int(c[2].selectbox("Attraction (most visited first)", sub["item_idx"].tolist(),
+                             format_func=lambda i: f"{items.at[i, 'label']} ({int(items.at[i, 'n_users'])} visitors)"))
+    r = items.loc[idx]
+    m = st.columns(5)
+    m[0].metric("Theme", r["theme"])
+    m[1].metric("Visitors", int(r["n_users"]))
+    m[2].metric("Entry fee (USD, synthetic)", f"{r['entry_fee_usd']:.0f}")
+    m[3].metric("Avg rating (synthetic)", f"{r['avg_rating']:.2f}")
+    m[4].metric("Visit time (hours, synthetic)", f"{r['visit_hours']:.1f}")
+    collab, cont = similar_items(models, idx, items, n=10)
+    t1, t2 = st.tabs(["Travellers also visit (collaborative)", "Similar attractions (content)"])
+    t1.dataframe(collab, hide_index=True, width="stretch")
+    t2.dataframe(cont, hide_index=True, width="stretch")
+    pts = pd.concat([items.loc[[idx], ["lat", "lon"]], items.loc[collab.index, ["lat", "lon"]]])
+    st.map(pts.rename(columns={"lon": "longitude", "lat": "latitude"}), color=TEAL)
+
+
+def page_about():
+    st.title("About and reproduce")
+    st.markdown(f"**TourWise: Tourist Attraction Recommender.** {AUTHOR}, USIU-Africa. DSA 4060XA Recommender Systems, individual project.  \n"
+                f"Code and instructions: {REPO}")
+    st.header("Reproduce everything")
+    st.code("""# 1. Put the three Foursquare files in data/raw/
+python scripts/01_build_dataset.py      # cleaning + synthetic fields -> data/processed/
+python scripts/02_run_experiments.py    # tuning, evaluation, figures -> reports/
+python scripts/03_extra_analysis.py     # confidence intervals, segments, exposure -> reports/
+python -m streamlit run app/streamlit_app.py""", language="bash")
+    st.markdown("All randomness uses seed 42, so reruns give the same data and results. Tests: `python -m pytest -q tests` (run on a small fake dataset).")
+    st.header("Data citation")
+    st.markdown("Yang, D., Zhang, D., Chen, L., Qu, B. (2015). *NationTelescope: Monitoring and visualizing large-scale collective behavior in LBSNs.* "
+                "Journal of Network and Computer Applications, 55, 170-180.  \n"
+                "Yang, D., Zhang, D., Qu, B. (2016). *Participatory cultural mapping based on collective behavior data in location-based social networks.* "
+                "ACM Transactions on Intelligent Systems and Technology.  \n"
+                "Dataset: sites.google.com/site/yangdingqi/home/foursquare-dataset")
+    st.header("What is real and what is synthetic")
+    st.markdown("**Real:** users, venues, check-ins, timestamps, locations, categories, countries. **Synthetic:** price level, entry fee, visit hours, "
+                "budget level and 1-5 ratings (seeded rules in `src/touristrec/synth.py`, documented in `docs/DATA_DICTIONARY.md`). "
+                "Ranking evaluation uses only the real held-out check-ins.")
+    st.header("Files this dashboard reads")
+    st.markdown("`data/processed/` (interactions, items, users, cleaning_report.json) and `reports/` (results_ranking.csv, results_rating.csv, "
+                "svd_factor_tuning.csv, hybrid_weights.json, svd_factors.json, bootstrap_ci.csv, paired_differences.csv, hr_curve.csv, "
+                "segment_results.csv, exposure_country.csv, exposure_theme.csv, figures/).")
 
 
 # ----------------------------------------------------------------------------- navigation
 PAGES = {"Overview": page_overview, "Data and cleaning": page_data, "Exploratory analysis": page_eda,
-         "Models and method": page_method, "Results": page_results, "Discussion": page_discussion,
-         "Recommendation demo": page_demo}
+         "Models and method": page_method, "Results": page_results, "Fairness and segments": page_fairness,
+         "Discussion": page_discussion, "Recommendation demo": page_demo, "Trip planner": page_planner,
+         "Attraction explorer": page_explorer, "About and reproduce": page_about}
 with st.sidebar:
-    st.markdown("### \U0001F9ED Tourist Attraction Recommender")
-    st.caption(f"USIU-Africa · DSA 4060XA\n\n{AUTHOR}")
+    st.markdown("### \U0001F9ED TourWise")
+    st.caption(f"Tourist Attraction Recommender\n\nUSIU-Africa · DSA 4060XA\n\n{AUTHOR}")
     page = st.radio("Go to", list(PAGES), label_visibility="collapsed")
     st.divider()
     st.caption("Real data: Foursquare global check-ins. Synthetic: price, budget, ratings.")

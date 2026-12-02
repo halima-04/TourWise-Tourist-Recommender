@@ -64,3 +64,21 @@ def evaluate_model(model, users, held, item_pop, n_users_train, emb, country_idx
 def rating_errors(y_true, y_pred) -> dict:
     y_true, y_pred = np.asarray(y_true, float), np.asarray(y_pred, float)
     return {"RMSE": float(np.sqrt(np.mean((y_true - y_pred) ** 2))), "MAE": float(np.mean(np.abs(y_true - y_pred)))}
+
+
+# ---------------------------------------------------------------- extra analysis helpers
+def per_user_scores(rec: np.ndarray, held: np.ndarray, k: int = config.MAIN_K) -> dict:
+    """Per-user hit / NDCG / MRR at k (one held-out item per user)."""
+    hits = rec[:, :k] == np.asarray(held)[:, None]
+    any_hit = hits.any(1)
+    pos = hits.argmax(1)
+    return {"HR": any_hit.astype(float),
+            "NDCG": np.where(any_hit, 1 / np.log2(pos + 2), 0.0),
+            "MRR": np.where(any_hit, 1 / (pos + 1.0), 0.0)}
+
+
+def hit_curve(rec: np.ndarray, held: np.ndarray, max_k: int = 50) -> np.ndarray:
+    """HR@K for K = 1..max_k."""
+    hits = rec[:, :max_k] == np.asarray(held)[:, None]
+    pos = np.where(hits.any(1), hits.argmax(1), max_k + 1)
+    return np.array([(pos < k).mean() for k in range(1, max_k + 1)])
